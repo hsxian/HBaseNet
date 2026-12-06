@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Google.Protobuf;
@@ -242,9 +243,14 @@ namespace HBaseNet.Region
             else
             {
                 (respLen, nb) = ProtoBufEx.DecodeVarint(buf);
-                buf = buf[nb..];
-                result.Msg = rpc.ParseResponseFrom(buf);
-                buf = buf[(int)respLen..];
+                var payloadLen = (int)respLen;
+                if (nb + payloadLen > buf.Length) throw new IOException("Invalid RPC payload length");
+                result.Msg = rpc.ParseResponseFrom(buf[nb..(nb + payloadLen)]);
+                buf = buf[(nb + payloadLen)..];
+                if (resp.CellBlockMeta != null && buf.Length >= resp.CellBlockMeta.Length)
+                {
+                    CellBlockCodec.Apply(result.Msg, buf[..(int)resp.CellBlockMeta.Length]);
+                }
             }
 
             result.CallId = resp.CallId;
