@@ -82,6 +82,16 @@ namespace HBaseNet
             return res;
         }
 
+        public async Task<MultiResponse> Multi(MultiCall multi, CancellationToken? token = null)
+        {
+            return await SendRPCToRegion<MultiResponse>(multi, token);
+        }
+
+        public async Task<BulkLoadHFileResponse> BulkLoadHFile(BulkLoadHFileCall call, CancellationToken? token = null)
+        {
+            return await SendRPCToRegion<BulkLoadHFileResponse>(call, token);
+        }
+
         public async Task<MutateResponse> Append(MutateCall apd, CancellationToken? token = null)
         {
             apd.MutationType = MutationProto.Types.MutationType.Append;

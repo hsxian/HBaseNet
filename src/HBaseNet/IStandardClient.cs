@@ -13,6 +13,8 @@ namespace HBaseNet
         Task<GetResponse> Get(GetCall get, CancellationToken? token = null);
         Task<MutateResponse> Put(MutateCall put, CancellationToken? token = null);
         Task<MutateResponse> Delete(MutateCall del, CancellationToken? token = null);
+        Task<MultiResponse> Multi(MultiCall multi, CancellationToken? token = null);
+        Task<BulkLoadHFileResponse> BulkLoadHFile(BulkLoadHFileCall call, CancellationToken? token = null);
         Task<MutateResponse> Append(MutateCall apd, CancellationToken? token = null);
         Task<long?> Increment(MutateCall inc, CancellationToken? token = null);
         Task<bool> CheckAndPut(MutateCall put, string family, string qualifier, byte[] expectedValue, CancellationToken? token = null);
