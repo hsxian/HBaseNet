@@ -12,6 +12,7 @@ using HBaseNet.HRpc;
 using HBaseNet.Region;
 using HBaseNet.Region.Exceptions;
 using HBaseNet.Utility;
+using HBaseNet.Version;
 using Microsoft.Extensions.Logging;
 using Pb;
 using RegionInfo = HBaseNet.Region.RegionInfo;
@@ -34,14 +35,14 @@ namespace HBaseNet
             return res ? this : null;
         }
 
-        public StandardClient(string zkQuorum)
+        public StandardClient(string zkQuorum, IVersionAdapter versionAdapter = null) : base(versionAdapter)
         {
             ZkQuorum = zkQuorum;
             _infoFamily = new Dictionary<string, string[]>
             {
                 {"info", null}
             };
-            _metaTableName = "hbase:meta".ToUtf8Bytes();
+            _metaTableName = VersionAdapter.MetaTableName.ToUtf8Bytes();
             _metaRegionInfo = new RegionInfo(0, "hbase".ToUtf8Bytes(), "meta".ToUtf8Bytes(), "hbase:meta,,1".ToUtf8Bytes(), null);
             _cache = new RegionCache();
             _loadRegionQueue = new ConcurrentQueue<ICall>();
@@ -197,22 +198,16 @@ namespace HBaseNet
                     _logger.LogWarning($"Generic result parameter types do not match, HBase return type is {result.Msg.Descriptor.FullName}, but here is given {typeof(TResponse).FullName}");
                 }
 
-                switch (result.Error)
+                if (ExceptionRouter.CanRetry(result.Error))
                 {
-                    case CallQueueTooBigException _:
-                        rpc.RetryCount++;
-                        continue;
-                    case RetryableException _:
-                        rpc.RetryCount++;
-                        continue;
-                    case TimeoutException _:
-                        _cache.ClientDown(rpc.Info);
-                        return null;
-                    case DoNotRetryIOException _:
-                        return null;
-                    default:
-                        return null;
+                    rpc.RetryCount++;
+                    continue;
                 }
+                if (result.Error is TimeoutException)
+                {
+                    _cache.ClientDown(rpc.Info);
+                }
+                return null;
             }
 
             return null;
@@ -249,7 +244,7 @@ namespace HBaseNet
         protected async Task<bool> LocateMetaClient(CancellationToken token)
         {
             if (_metaClient != null) return true;
-            var meta = await TryLocateResource(HBaseRoot + ConstString.MetaRegion, MetaRegionServer.Parser.ParseFrom, token);
+            var meta = await TryLocateResource(HBaseRoot + VersionAdapter.MetaZNode, MetaRegionServer.Parser.ParseFrom, token);
 
             if (meta == null) return false;
 

@@ -7,11 +7,13 @@ namespace HBaseNet.HRpc
 {
     public class GetProcedureStateCall : BaseCall
     {
-        public override string Name => "getProcedureResult";
+        private readonly string _name;
+        public override string Name => _name;
         public ulong ProcId { get; }
-        public GetProcedureStateCall(ulong procId)
+        public GetProcedureStateCall(ulong procId, string methodName = null)
         {
             ProcId = procId;
+            _name = methodName ?? "getProcedureResult";
         }
 
         public override byte[] Serialize()

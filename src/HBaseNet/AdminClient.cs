@@ -2,9 +2,9 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using HBaseNet.Const;
 using HBaseNet.HRpc;
 using HBaseNet.Region;
+using HBaseNet.Version;
 using HBaseNet.Region.Exceptions;
 using HBaseNet.Utility;
 using Microsoft.Extensions.Logging;
@@ -16,7 +16,7 @@ namespace HBaseNet
     {
         private RegionClient _adminClient;
 
-        public AdminClient(string zkQuorum)
+        public AdminClient(string zkQuorum, IVersionAdapter versionAdapter = null) : base(versionAdapter)
         {
             ZkQuorum = zkQuorum;
         }
@@ -31,7 +31,7 @@ namespace HBaseNet
         private async Task<bool> LocateMasterClient(CancellationToken token)
         {
             if (_adminClient != null) return true;
-            var master = await TryLocateResource(HBaseRoot + ConstString.Master, Master.Parser.ParseFrom, token);
+            var master = await TryLocateResource(HBaseRoot + VersionAdapter.MasterZNode, Master.Parser.ParseFrom, token);
 
             if (master == null) return false;
 
@@ -53,7 +53,7 @@ namespace HBaseNet
             var oldTime = DateTime.Now;
             while (DateTime.Now - oldTime < Timeout)
             {
-                var req = new GetProcedureStateCall(procId);
+                var req = new GetProcedureStateCall(procId, VersionAdapter.ProcedureStateMethod);
                 await _adminClient.QueueRPC(req);
                 var res = await _adminClient.GetRPCResult(req.CallId);
                 if (res == null) return false;
@@ -62,8 +62,6 @@ namespace HBaseNet
                 {
                     switch (rep.State)
                     {
-                        case GetProcedureResultResponse.Types.State.NotFound:
-                            return false;
                         case GetProcedureResultResponse.Types.State.Finished:
                             return true;
                     }
@@ -83,9 +81,19 @@ namespace HBaseNet
         }
         private async Task<RPCResult> SendRPC(ICall t, CancellationToken? token = null)
         {
-            await _adminClient.QueueRPC(t);
-            var res = await _adminClient.GetRPCResult(t.CallId);
-            return res;
+            token ??= DefaultCancellationSource.Token;
+            var backoff = BackoffStart;
+            var started = DateTime.Now;
+            while (DateTime.Now - started < Timeout && !token.Value.IsCancellationRequested)
+            {
+                await _adminClient.QueueRPC(t);
+                var res = await _adminClient.GetRPCResult(t.CallId);
+                if (res == null || !ExceptionRouter.CanRetry(res.Error)) return res;
+
+                _logger.LogWarning($"{t.Name} failed: {res.Error.Message}, retry after {backoff}.");
+                backoff = await TaskEx.SleepAndIncreaseBackoff(backoff, BackoffIncrease, token.Value);
+            }
+            return null;
         }
         public async Task<bool> CreateTable(CreateTableCall t, CancellationToken? token = null)
         {

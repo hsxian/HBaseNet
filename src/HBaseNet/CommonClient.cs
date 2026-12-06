@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using HBaseNet.Const;
 using HBaseNet.Logging;
 using HBaseNet.Utility;
+using HBaseNet.Version;
 using HBaseNet.Zk;
 using Microsoft.Extensions.Logging;
 
@@ -22,8 +23,10 @@ namespace HBaseNet
         protected CancellationTokenSource DefaultCancellationSource { get; }
 
         public string HBaseRoot { get; set; } = ConstString.DefaultHBaseRoot;
-        protected CommonClient()
+        protected IVersionAdapter VersionAdapter { get; }
+        protected CommonClient(IVersionAdapter versionAdapter = null)
         {
+            VersionAdapter = versionAdapter ?? new HBase1XAdapter();
             _logger = HBaseConfig.Instance.LoggerFactory?.CreateLogger<CommonClient>() ?? new DebugLogger<CommonClient>();
             _zkHelper = new ZkHelper();
             DefaultCancellationSource = new CancellationTokenSource();
