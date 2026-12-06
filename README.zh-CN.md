@@ -1,6 +1,6 @@
 # HBaseNet
 
-[![NuGet Badge](https://buildstats.info/nuget/hbasenet)](https://www.nuget.org/packages/HBaseNet)
+[![NuGet Badge](https://img.shields.io/nuget/v/HBaseNet.svg)](https://www.nuget.org/packages/HBaseNet)
 
 [English](README.md) · [中文](README.zh-CN.md)
 
