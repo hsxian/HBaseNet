@@ -12,6 +12,8 @@
 
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs
+.codebuddy/
+.playwright-cli/
 
 # Build results
 [Dd]ebug/
