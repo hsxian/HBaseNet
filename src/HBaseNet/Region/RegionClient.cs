@@ -1,13 +1,8 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
-using System.IO;
-using System.Linq;
-using System.Net;
-using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
-using BitConverter;
 using Google.Protobuf;
 using HBaseNet.Const;
 using HBaseNet.HRpc;
@@ -25,7 +20,8 @@ namespace HBaseNet.Region
         public string Host { get; }
         public ushort Port { get; }
         public RegionType Type { get; }
-        private Socket _socket;
+        private readonly IRpcTransport _transport;
+        private readonly IConnectionHeaderAdapter _headerAdapter;
         private readonly ILogger<RegionClient> _logger;
         private ConcurrentDictionary<uint, RPCResult> _idResultDict;
         private ConcurrentDictionary<uint, RPCSend> _idRPCDict;
@@ -35,12 +31,15 @@ namespace HBaseNet.Region
         public string EffectiveUser { get; set; } = ConstString.DefaultEffectiveUser;
         private CancellationTokenSource _defaultCancellationSource;
         public bool IsInvalid { get; set; }
-        public RegionClient(string host, ushort port, RegionType type)
+        public RegionClient(string host, ushort port, RegionType type, IRpcTransport transport = null,
+            IConnectionHeaderAdapter headerAdapter = null)
         {
             _logger = HBaseConfig.Instance.LoggerFactory?.CreateLogger<RegionClient>() ?? new DebugLogger<RegionClient>();
             Host = host;
             Port = port;
             Type = type;
+            _transport = transport ?? new SocketRpcTransport();
+            _headerAdapter = headerAdapter ?? new SimpleConnectionHeaderAdapter();
             _rpcQueue = new BlockingCollection<RPCSend>(CallQueueSize);
             _idResultDict = new ConcurrentDictionary<uint, RPCResult>();
             _idRPCDict = new ConcurrentDictionary<uint, RPCSend>();
@@ -52,36 +51,11 @@ namespace HBaseNet.Region
             return Interlocked.Increment(ref _callId);
         }
 
-        private async Task TryConn(int retryCount, CancellationToken token)
-        {
-            var ipAddress = IPAddress.TryParse(Host, out var ip)
-                ? ip
-                : (await Dns.GetHostEntryAsync(Host)).AddressList.FirstOrDefault();
-            var backoff = TimeSpan.FromMilliseconds(100);
-            for (var i = 0; i < retryCount && token.IsCancellationRequested == false; i++)
-            {
-                try
-                {
-                    await _socket.ConnectAsync(ipAddress, Port);
-
-                    _logger.LogInformation($"Connect to the RegionServer({Type}) at {Host}:{Port}");
-                    return;
-                }
-                catch (Exception e)
-                {
-                    _logger.LogWarning($"Connect RegionServer({Host}:{Port}) failed in {i + 1}th，try the locate again after {backoff}.\n{e}");
-                    backoff = await TaskEx.SleepAndIncreaseBackoff(backoff, TimeSpan.FromSeconds(5), token);
-                }
-            }
-
-            _logger.LogError($"Connect RegionServer({Host}:{Port}) failed.");
-        }
-
         public async Task<RegionClient> Build(int retryCount, CancellationToken token)
         {
-            _socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-            await TryConn(retryCount, token);
-            if (false == await SendHello(Type)) return null;
+            await _transport.ConnectAsync(Host, Port, retryCount, token);
+            _logger.LogInformation($"Connect to the RegionServer({Type}) at {Host}:{Port}");
+            if (false == await SendHello(Type, token)) return null;
             ProcessRPCs();
             ReceiveRPCs();
             return this;
@@ -122,15 +96,24 @@ namespace HBaseNet.Region
             {
                 while (_defaultCancellationSource.IsCancellationRequested == false)
                 {
-                    var res = await ReceiveRPC(_defaultCancellationSource.Token);
-                    if (res.CallId == 0)
+                    try
                     {
-                        await Task.Delay(1, _defaultCancellationSource.Token);
-                    }
-
-                    while (_idResultDict.ContainsKey(res.CallId) == false)
-                    {
+                        var res = await ReceiveRPC(_defaultCancellationSource.Token);
+                        if (res.CallId == 0)
+                        {
+                            await Task.Delay(1, _defaultCancellationSource.Token);
+                            continue;
+                        }
                         _idResultDict.TryAdd(res.CallId, res);
+                    }
+                    catch (Exception e)
+                    {
+                        if (!_defaultCancellationSource.IsCancellationRequested)
+                        {
+                            _logger.LogError(e, "Receive RPC failed");
+                            IsInvalid = true;
+                        }
+                        break;
                     }
                 }
             }, TaskCreationOptions.LongRunning);
@@ -171,73 +154,10 @@ namespace HBaseNet.Region
             return result;
         }
 
-        private Task<bool> SendHello(RegionType type)
+        private async Task<bool> SendHello(RegionType type, CancellationToken token)
         {
-            var connHeader = new ConnectionHeader
-            {
-                UserInfo = new UserInformation
-                {
-                    EffectiveUser = EffectiveUser
-                },
-                ServiceName = type.ToString()
-            };
-            var data = connHeader.ToByteArray();
-            var header = "HBas\x00\x50".ToUtf8Bytes(); // \x50 = Simple Auth.
-            var buf = new byte[header.Length + 4 + data.Length];
-            header.CopyTo(buf, 0);
-            var dataLenBig = EndianBitConverter.BigEndian.GetBytes((uint)data.Length);
-            dataLenBig.CopyTo(buf, 6);
-            data.CopyTo(buf, header.Length + 4);
-            return Write(buf, new CancellationToken());
-        }
-
-        private async Task<bool> Write(byte[] buf, CancellationToken token)
-        {
-            try
-            {
-                var count = await _socket.SendAsync(buf, SocketFlags.None);
-                if (count != buf.Length)
-                {
-                    _logger.LogError("The data was not sent completely.");
-                }
-            }
-            catch (Exception e) when (e is IOException)
-            {
-                _logger.LogError(e, $"Error when write to rpc conn");
-                return false;
-            }
-
+            await _transport.SendAsync(_headerAdapter.Build(type, EffectiveUser), token);
             return true;
-        }
-
-        private async Task<Exception> ReadFully(byte[] buf, CancellationToken token)
-        {
-            try
-            {
-                var size = buf.Length;
-                var total = 0;
-                var dataLeft = size;
-
-                while (total < size)
-                {
-                    await Task.CompletedTask;
-                    var recv = _socket.Receive(buf, total, dataLeft, SocketFlags.None);
-                    if (recv == 0)
-                    {
-                        break;
-                    }
-
-                    total += recv;
-                    dataLeft -= recv;
-                }
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, $"Error when read fully from rpc conn");
-                return e;
-            }
-
-            return null;
         }
 
         private async Task<bool> SendRPC(RPCSend send, CancellationToken token)
@@ -266,18 +186,14 @@ namespace HBaseNet.Region
             headerData.CopyTo(buf, 5);
             payloadLen.CopyTo(buf, 5 + headerData.Length);
             payload.CopyTo(buf, 5 + headerData.Length + payloadLen.Length);
-            return await Write(buf, token);
+            await _transport.SendAsync(buf, token);
+            return true;
         }
 
         private async Task<RPCResult> ReceiveRPC(CancellationToken token)
         {
             var result = new RPCResult();
-            var sz = new byte[4];
-            result.Error = await ReadFully(sz, token);
-            if (result.Error != null) return result;
-            var buf = new byte[BinaryPrimitives.ReadUInt32BigEndian(sz)];
-            result.Error = await ReadFully(buf, token);
-            if (result.Error != null) return result;
+            var buf = await _transport.ReceiveFrameAsync(token);
 
             var resp = new ResponseHeader();
             var (respLen, nb) = ProtoBufEx.DecodeVarint(buf);
@@ -321,7 +237,7 @@ namespace HBaseNet.Region
 
             if (resp.Exception != null)
             {
-                ProcessRPCResultException(rpc, result, resp.Exception);
+                ProcessRPCResultException(result, resp.Exception);
             }
             else
             {
@@ -335,35 +251,17 @@ namespace HBaseNet.Region
             return result;
         }
 
-        private void ProcessRPCResultException(ICall rpc, RPCResult result, ExceptionResponse exception)
+        private void ProcessRPCResultException(RPCResult result, ExceptionResponse exception)
         {
-            var errStr = $"HBase java exception: {exception.ExceptionClassName}:{exception.StackTrace}";
-
-            if (ExceptionMap.IsMatch<CallQueueTooBigException>(exception.ExceptionClassName))
-            {
-                result.Error = new CallQueueTooBigException();
-                _logger.LogWarning($"{errStr}.\n\tThe rpc will be retried {rpc.RetryCount + 1}th, and you can reduce the {nameof(CallQueueSize)} configuration to reduce the exception.");
-            }
-            else if (ExceptionMap.IsMatch<RetryableException>(exception.ExceptionClassName))
-            {
-                result.Error = new RetryableException(errStr);
-            }
-            else if (ExceptionMap.IsMatch<DoNotRetryIOException>(exception.ExceptionClassName))
-            {
-                result.Error = new DoNotRetryIOException(errStr);
-                _logger.LogError($"{errStr}");
-            }
-            else
-            {
-                result.Error = new Exception(errStr);
-                _logger.LogError(errStr);
-            }
+            result.Error = ExceptionRouter.Create(exception);
+            _logger.LogError(result.Error.Message);
         }
 
         public void Dispose()
         {
             _defaultCancellationSource.Cancel();
             IsInvalid = true;
+            _transport.Dispose();
         }
     }
 }
