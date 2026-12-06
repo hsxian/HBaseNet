@@ -10,8 +10,9 @@
 
 ## 功能
 
-- 直接 RPC 调用：`Get`、`Put`、`Delete`、`Append`、`Increment`、`CheckAndPut`、`Scan`
+- 直接 RPC 调用：`Get`、`Put`、`Delete`、`Append`、`Increment`、`CheckAndPut`、`Scan`、`Multi`、`BulkLoadHFile`
 - 管理操作：创建/列出/启用/禁用/删除表，获取集群状态
+- 异步 socket 收发与取消；KeyValue CellBlock 响应解码
 - 通过 `hbase:meta` 定位 region，并带进程内 region 缓存
 - Filter/Comparator 映射到 HBase Java 类名
 - 基于特性与转换器的 POCO ↔ 列值转换
@@ -31,7 +32,7 @@
 | 2.6.5 | `openeuler/hbase:2.6.5-oe2403sp3` | 通过 |
 | 3.0.0 | `openeuler/hbase:3.0.0-oe2403sp4` | 通过 |
 
-验证过的操作：构建 Admin/Standard 客户端、集群状态、列出/创建/禁用/删除表、Put、Get、Scan、Delete。
+验证过的操作：构建 Admin/Standard 客户端、集群状态、列出/创建/禁用/删除表、Put、Get、Scan、Delete、Multi 以及 BulkLoadHFile 的 RPC 路径。真正的 bulk load 还需要 RegionServer 能访问的 HFile 路径。
 
 测试环境：standalone HBase + 本地文件系统 + Simple Auth。未覆盖 Kerberos/SASL、CellBlock/codec、Multi/BulkLoad、locality 感知以及跨 region 大批量扫描。
 
@@ -135,6 +136,25 @@ await client.Delete(new MutateCall(table, rowKey, null));
 ```
 
 列值始终是 `byte[]`。字符串用 `ToUtf8Bytes()`，数值类型可用 `EndianBitConverter` 转换。
+
+`Multi` 批量执行同一个 region 内的调用；`BulkLoadHFile` 传入 RegionServer 可访问的 HFile 路径。
+
+```csharp
+var batch = new MultiCall(table, rowKey, new ICall[]
+{
+    new MutateCall(table, rowKey, "info", "k1", "v1")
+    {
+        MutationType = MutationProto.Types.MutationType.Put
+    },
+    new GetCall(table, rowKey)
+});
+var result = await client.Multi(batch);
+
+await client.BulkLoadHFile(new BulkLoadHFileCall(table, rowKey, new Dictionary<string, string>
+{
+    ["info"] = "/path/visible/to/regionserver/hfile"
+}));
+```
 
 ## 扫描与过滤器
 
@@ -249,10 +269,8 @@ dotnet test test/HBaseNet.Test/HBaseNet.Test.csproj
 ## 已知限制
 
 - 仅支持 Simple Auth；不支持 Kerberos、SASL、TLS 或 RPC 加密
-- 不支持 CellBlock、codec 或 compressor 协商
-- 不支持 `Multi`、`BulkLoadHFile`
+- CellBlock 解码仅支持 `KeyValueCodec`；不支持 compressor 协商或写入 tags
 - 不支持 locality/rack 感知
-- `SocketRpcTransport` 内部的 socket 读取仍是同步实现
 - `IStandardClient`/`IAdminClient` 仍暴露 HBase Call 和 protobuf 类型
 
 ## 许可证

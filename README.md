@@ -10,8 +10,9 @@ The library targets `netstandard2.1`; the test and sample projects target `net10
 
 ## Features
 
-- Direct RPC calls: `Get`, `Put`, `Delete`, `Append`, `Increment`, `CheckAndPut`, `Scan`
+- Direct RPC calls: `Get`, `Put`, `Delete`, `Append`, `Increment`, `CheckAndPut`, `Scan`, `Multi`, `BulkLoadHFile`
 - Admin operations: create/list/enable/disable/delete table, cluster status
+- Async socket I/O with cancellation; KeyValue CellBlock response decoding
 - Region discovery through `hbase:meta`, with an in-process region cache
 - Filters and comparators mapped to HBase Java class names
 - POCO ↔ column-value conversion with attributes and converters
@@ -31,7 +32,7 @@ Verified with Docker on 2026-12-06:
 | 2.6.5 | `openeuler/hbase:2.6.5-oe2403sp3` | passed |
 | 3.0.0 | `openeuler/hbase:3.0.0-oe2403sp4` | passed |
 
-Verified operations: admin build, cluster status, list/create/disable/drop table, put, get, scan, delete.
+Verified operations: admin build, cluster status, list/create/disable/drop table, put, get, scan, delete, Multi and the BulkLoadHFile RPC path. Bulk loading itself requires an HFile path accessible to the RegionServer.
 
 Test setup: standalone HBase on a local filesystem with Simple Auth. Kerberos/SASL, CellBlock/codec, Multi/BulkLoad, locality awareness and large cross-region scans are not covered.
 
@@ -135,6 +136,25 @@ await client.Delete(new MutateCall(table, rowKey, null));
 ```
 
 Values are always `byte[]`. Use `ToUtf8Bytes()` and `EndianBitConverter` for primitives.
+
+`Multi` batches calls inside a single region; `BulkLoadHFile` passes server-visible HFile paths.
+
+```csharp
+var batch = new MultiCall(table, rowKey, new ICall[]
+{
+    new MutateCall(table, rowKey, "info", "k1", "v1")
+    {
+        MutationType = MutationProto.Types.MutationType.Put
+    },
+    new GetCall(table, rowKey)
+});
+var result = await client.Multi(batch);
+
+await client.BulkLoadHFile(new BulkLoadHFileCall(table, rowKey, new Dictionary<string, string>
+{
+    ["info"] = "/path/visible/to/regionserver/hfile"
+}));
+```
 
 ## Scan and filters
 
@@ -249,10 +269,8 @@ dotnet test test/HBaseNet.Test/HBaseNet.Test.csproj
 ## Known limitations
 
 - Simple Auth only; no Kerberos, SASL, TLS or RPC encryption
-- No CellBlock, codec or compressor negotiation
-- No `Multi` or `BulkLoadHFile` calls
+- CellBlock decoding supports `KeyValueCodec`; no compressor negotiation or tag writing
 - No locality/rack awareness
-- Socket reads in `SocketRpcTransport` are still synchronous internally
 - `IStandardClient`/`IAdminClient` still expose HBase call and protobuf types
 
 ## License
