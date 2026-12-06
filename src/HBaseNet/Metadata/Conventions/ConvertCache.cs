@@ -79,8 +79,12 @@ namespace HBaseNet.Metadata.Conventions
                 return b => b.ToStringUtf8();
             }
 
-            var propertyType = prop.PropertyType.Name == "Nullable`1" ? prop.PropertyType.GenericTypeArguments.FirstOrDefault() : prop.PropertyType;
-            if (propertyType == null) return null;
+            var propertyType = GetPropertyType(prop);
+            if (propertyType.IsEnum)
+            {
+                var converter = new EnumStringConverter();
+                return b => converter.Read(b.ToArray(), prop.PropertyType);
+            }
 
             var method = bitConverter.GetType().GetMethods().FirstOrDefault(t =>
                  t.Name.StartsWith("To") &&
@@ -108,8 +112,12 @@ namespace HBaseNet.Metadata.Conventions
                 return v => v.ToString().ToUtf8Bytes();
             }
 
-            var propertyType = prop.PropertyType.Name == "Nullable`1" ? prop.PropertyType.GenericTypeArguments.FirstOrDefault() : prop.PropertyType;
-            if (propertyType == null) return null;
+            var propertyType = GetPropertyType(prop);
+            if (propertyType.IsEnum)
+            {
+                var converter = new EnumStringConverter();
+                return v => converter.Write(v);
+            }
 
             var method = bitConverter.GetType().GetMethods().FirstOrDefault(t =>
                  t.Name == nameof(EndianBitConverter.GetBytes) &&
@@ -117,6 +125,11 @@ namespace HBaseNet.Metadata.Conventions
             if (method == null) return null;
 
             return v => method.Invoke(bitConverter, new[] { v }) as byte[];
+        }
+
+        private static Type GetPropertyType(PropertyInfo prop)
+        {
+            return Nullable.GetUnderlyingType(prop.PropertyType) ?? prop.PropertyType;
         }
     }
 }

@@ -7,10 +7,10 @@ using System.Threading.Tasks;
 using BitConverter;
 using Bogus;
 using Bogus.Extensions;
+using HBaseNet.Comparator;
 using HBaseNet.Console.Models;
 using HBaseNet.Const;
 using HBaseNet.HRpc;
-using HBaseNet.Metadata.Conventions;
 using HBaseNet.Utility;
 using Pb;
 using Serilog;
@@ -29,13 +29,11 @@ namespace HBaseNet.Console
 
         public async Task ExecPut(int count)
         {
-            var convertCache = new ConvertCache().BuildCache<Student>(EndianBitConverter.BigEndian);
             for (var i = 0; i < count; i++)
             {
                 var rowKey = Program.GenerateRandomKey();
                 var student = Program.StudentFaker.Generate();
-                var values = HBaseConvert.Instance.ConvertToDictionary(student, convertCache);
-                var rs = await _client.Put(new MutateCall(Program.Table, rowKey, values));
+                await _client.Put(Program.Table.ToUtf8Bytes(), rowKey.ToUtf8Bytes(), student);
             }
         }
 
@@ -51,19 +49,17 @@ namespace HBaseNet.Console
                 // },
                 NumberOfRows = 100000,
             };
-            using var scanner = _client.Scan(sc);
+            using var scanner = _client.Scan<Student>(sc);
             var scanResults = new List<Student>();
             var sth = Stopwatch.StartNew();
-            var convertCache = new ConvertCache().BuildCache<Student>(EndianBitConverter.BigEndian);
             while (scanner.CanContinueNext)
             {
                 sth.Restart();
-                var per = await scanner.Next();
+                var stus = await scanner.Next();
                 var reqSpan = sth.Elapsed;
-                if (true != per?.Any()) continue;
+                if (true != stus?.Any()) continue;
                 sth.Restart();
-                var stus = HBaseConvert.Instance.ConvertToCustom<Student>(per, convertCache);
-                Debug.WriteLine($"scanner count:{per.Count}, elapesd: {reqSpan}, convert elapesad: {sth.Elapsed}.");
+                Debug.WriteLine($"scanner count:{stus.Count}, elapesd: {reqSpan}, convert elapesad: {sth.Elapsed}.");
                 scanResults.AddRange(stus);
             }
 
