@@ -11,7 +11,7 @@ namespace HBaseNet.Filter
         public FilterWrapper(IFilter wrappedFilter)
         {
             WrappedFilter = wrappedFilter;
-            Name = ConstString.FilterPath + nameof(FilterWrapper);
+            Name = JavaNames.Filter<FilterWrapper>();
         }
 
         public Pb.Filter ConvertToPBFilter()

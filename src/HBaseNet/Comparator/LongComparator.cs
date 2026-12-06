@@ -11,7 +11,7 @@ namespace HBaseNet.Comparator
         public LongComparator(Pb.ByteArrayComparable comparable)
         {
             Comparable = comparable;
-            Name = ConstString.ComparatorPath + nameof(LongComparator);
+            Name = JavaNames.Comparator<LongComparator>();
         }
 
         public Pb.Comparator ConvertToPBComparator()

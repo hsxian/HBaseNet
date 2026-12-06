@@ -9,7 +9,7 @@ namespace HBaseNet.Filter
 
         public FirstKeyOnlyFilter()
         {
-            Name = ConstString.FilterPath + nameof(FirstKeyOnlyFilter);
+            Name = JavaNames.Filter<FirstKeyOnlyFilter>();
         }
 
         public Pb.Filter ConvertToPBFilter()

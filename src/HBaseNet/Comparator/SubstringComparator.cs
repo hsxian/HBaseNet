@@ -12,7 +12,7 @@ namespace HBaseNet.Comparator
         public SubstringComparator(string substr)
         {
             Substr = substr;
-            Name = ConstString.ComparatorPath + nameof(SubstringComparator);
+            Name = JavaNames.Comparator<SubstringComparator>();
         }
 
         public Pb.Comparator ConvertToPBComparator()

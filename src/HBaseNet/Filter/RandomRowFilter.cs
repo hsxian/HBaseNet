@@ -11,7 +11,7 @@ namespace HBaseNet.Filter
         public RandomRowFilter(float chance)
         {
             Chance = chance;
-            Name = ConstString.FilterPath + nameof(RandomRowFilter);
+            Name = JavaNames.Filter<RandomRowFilter>();
         }
 
         public Pb.Filter ConvertToPBFilter()

@@ -9,7 +9,7 @@ namespace HBaseNet.Filter
 
         public FilterAllFilter()
         {
-            Name = ConstString.FilterPath + nameof(FilterAllFilter);
+            Name = JavaNames.Filter<FilterAllFilter>();
         }
 
         public Pb.Filter ConvertToPBFilter()

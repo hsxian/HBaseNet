@@ -10,7 +10,7 @@ namespace HBaseNet.Filter
 
         public ColumnCountGetFilter(int limit)
         {
-            Name = ConstString.FilterPath + nameof(ColumnCountGetFilter);
+            Name = JavaNames.Filter<ColumnCountGetFilter>();
             Limit = limit;
         }
 

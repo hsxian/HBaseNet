@@ -11,7 +11,7 @@ namespace HBaseNet.Filter
         public SingleColumnValueExcludeFilter(SingleColumnValueFilter filter)
         {
             SingleColumnValueFilterObj = filter;
-            Name = ConstString.FilterPath + nameof(SingleColumnValueExcludeFilter);
+            Name = JavaNames.Filter<SingleColumnValueExcludeFilter>();
         }
 
         public Pb.Filter ConvertToPBFilter()

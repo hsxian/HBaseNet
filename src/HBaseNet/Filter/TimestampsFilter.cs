@@ -12,7 +12,7 @@ namespace HBaseNet.Filter
         public TimestampsFilter(long[] timestamps)
         {
             Timestamps = timestamps;
-            Name = ConstString.FilterPath + nameof(TimestampsFilter);
+            Name = JavaNames.Filter<TimestampsFilter>();
         }
 
         public Pb.Filter ConvertToPBFilter()

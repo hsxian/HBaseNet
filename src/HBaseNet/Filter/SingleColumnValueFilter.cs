@@ -30,7 +30,7 @@ namespace HBaseNet.Filter
             ComparatorObj = comparatorObj;
             FilterIfMissing = filterIfMissing;
             LatestVersionOnly = latestVersionOnly;
-            Name = ConstString.FilterPath + nameof(SingleColumnValueFilter);
+            Name = JavaNames.Filter<SingleColumnValueFilter>();
         }
 
         public Pb.SingleColumnValueFilter ConvertToPB()

@@ -12,7 +12,7 @@ namespace HBaseNet.Comparator
         public BinaryComparator(Pb.ByteArrayComparable comparable)
         {
             Comparable = comparable;
-            Name = ConstString.ComparatorPath + nameof(BinaryComparator);
+            Name = JavaNames.Comparator<BinaryComparator>();
         }
 
         public Pb.Comparator ConvertToPBComparator()

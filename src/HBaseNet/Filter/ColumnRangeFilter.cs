@@ -17,7 +17,7 @@ namespace HBaseNet.Filter
             MaxColumn = maxColumn;
             MinColumnInclusive = minColumnInclusive;
             MaxColumnInclusive = maxColumnInclusive;
-            Name = ConstString.FilterPath + nameof(ColumnRangeFilter);
+            Name = JavaNames.Filter<ColumnRangeFilter>();
         }
 
         public Pb.Filter ConvertToPBFilter()

@@ -7,23 +7,30 @@ namespace HBaseNet.Comparator
     {
         public string Name { get; }
         public string Pattern { get; }
+        /// <summary>
+        /// java.util.regex.Pattern flags
+        /// </summary>
         public int PatternFlags { get; }
         public string Charset { get; }
+        /// <summary>
+        /// Engine implementation type (default=JAVA)
+        /// JAVA or JONI
+        /// </summary>
         public string Engine { get; }
         public Pb.ByteArrayComparable Comparable { get; }
 
         public RegexStringComparator(
             string pattern,
             int patternFlags,
-            string charset,
-            string engine
+            string charset = "UTF-8",
+            string engine = "JAVA"
         )
         {
             Pattern = pattern;
             PatternFlags = patternFlags;
             Charset = charset;
             Engine = engine;
-            Name = ConstString.ComparatorPath + nameof(RegexStringComparator);
+            Name = JavaNames.Comparator<RegexStringComparator>();
         }
 
         public Pb.Comparator ConvertToPBComparator()

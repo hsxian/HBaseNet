@@ -11,7 +11,7 @@ namespace HBaseNet.Comparator
         public BinaryPrefixComparator(Pb.ByteArrayComparable comparable)
         {
             Comparable = comparable;
-            Name = ConstString.ComparatorPath + nameof(BinaryPrefixComparator);
+            Name = JavaNames.Comparator<BinaryPrefixComparator>();
         }
 
         public Pb.Comparator ConvertToPBComparator()

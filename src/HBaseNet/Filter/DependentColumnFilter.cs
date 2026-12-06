@@ -23,7 +23,7 @@ namespace HBaseNet.Filter
             ColumnFamily = columnFamily;
             ColumnQualifier = columnQualifier;
             DropDependentColumn = dropDependentColumn;
-            Name = ConstString.FilterPath + nameof(DependentColumnFilter);
+            Name = JavaNames.Filter<DependentColumnFilter>();
         }
 
         public Pb.Filter ConvertToPBFilter()

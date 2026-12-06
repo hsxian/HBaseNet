@@ -11,7 +11,7 @@ namespace HBaseNet.Filter
         public InclusiveStopFilter(byte[] stopRowKey)
         {
             StopRowKey = stopRowKey;
-            Name = ConstString.FilterPath + nameof(InclusiveStopFilter);
+            Name = JavaNames.Filter<InclusiveStopFilter>();
         }
 
         public Pb.Filter ConvertToPBFilter()

@@ -12,7 +12,7 @@ namespace HBaseNet.Filter
 
         public ColumnPaginationFilter(int limit, int offset, byte[] columnOffset)
         {
-            Name = ConstString.FilterPath + nameof(ColumnPaginationFilter);
+            Name = JavaNames.Filter<ColumnPaginationFilter>();
             Limit = limit;
             Offset = offset;
             ColumnOffset = columnOffset;

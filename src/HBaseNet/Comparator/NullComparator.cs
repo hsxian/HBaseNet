@@ -10,7 +10,7 @@ namespace HBaseNet.Comparator
 
         public NullComparator()
         {
-            Name = ConstString.ComparatorPath + nameof(NullComparator);
+            Name = JavaNames.Comparator<NullComparator>();
         }
 
         public Pb.Comparator ConvertToPBComparator()

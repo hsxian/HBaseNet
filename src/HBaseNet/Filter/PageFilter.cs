@@ -11,7 +11,7 @@ namespace HBaseNet.Filter
         public PageFilter(long pageSize)
         {
             PageSize = pageSize;
-            Name = ConstString.FilterPath + nameof(PageFilter);
+            Name = JavaNames.Filter<PageFilter>();
         }
 
         public Pb.Filter ConvertToPBFilter()

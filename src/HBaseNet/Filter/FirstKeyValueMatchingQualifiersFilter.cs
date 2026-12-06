@@ -12,7 +12,7 @@ namespace HBaseNet.Filter
         public FirstKeyValueMatchingQualifiersFilter(byte[][] qualifiers)
         {
             Qualifiers = qualifiers;
-            Name = ConstString.FilterPath + nameof(FirstKeyValueMatchingQualifiersFilter);
+            Name = JavaNames.Filter<FirstKeyValueMatchingQualifiersFilter>();
         }
 
         public Pb.Filter ConvertToPBFilter()

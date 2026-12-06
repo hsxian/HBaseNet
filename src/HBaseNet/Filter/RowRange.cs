@@ -22,7 +22,7 @@ namespace HBaseNet.Filter
             StopRow = stopRow;
             StartRowInclusive = startRowInclusive;
             StopRowInclusive = stopRowInclusive;
-            Name = ConstString.FilterPath + nameof(RowRange);
+            Name = JavaNames.Filter<RowRange>();
         }
 
         public Pb.RowRange ConvertToPB()

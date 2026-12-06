@@ -11,7 +11,7 @@ namespace HBaseNet.Filter
         public ColumnPrefixFilter(byte[] prefix)
         {
             Prefix = prefix;
-            Name = ConstString.FilterPath + nameof(ColumnPrefixFilter);
+            Name = JavaNames.Filter<ColumnPrefixFilter>();
         }
 
         public Pb.Filter ConvertToPBFilter()

@@ -11,7 +11,7 @@ namespace HBaseNet.Filter
         public WhileMatchFilter(IFilter matchingFilter)
         {
             MatchingFilter = matchingFilter;
-            Name = ConstString.FilterPath + nameof(WhileMatchFilter);
+            Name = JavaNames.Filter<WhileMatchFilter>();
         }
 
         public Pb.Filter ConvertToPBFilter()

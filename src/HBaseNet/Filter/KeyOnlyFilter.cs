@@ -11,7 +11,7 @@ namespace HBaseNet.Filter
         public KeyOnlyFilter(bool lenAsVal)
         {
             LenAsVal = lenAsVal;
-            Name = ConstString.FilterPath + nameof(KeyOnlyFilter);
+            Name = JavaNames.Filter<KeyOnlyFilter>();
         }
 
         public Pb.Filter ConvertToPBFilter()

@@ -11,7 +11,7 @@ namespace HBaseNet.Filter
         public SkipFilter(IFilter skippingFilter)
         {
             SkippingFilter = skippingFilter;
-            Name = ConstString.FilterPath + nameof(SkipFilter);
+            Name = JavaNames.Filter<SkipFilter>();
         }
 
         public Pb.Filter ConvertToPBFilter()

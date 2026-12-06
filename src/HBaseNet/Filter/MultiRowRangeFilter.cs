@@ -12,7 +12,7 @@ namespace HBaseNet.Filter
         public MultiRowRangeFilter(RowRange[] rowRangeList)
         {
             RowRangeList = rowRangeList;
-            Name = ConstString.FilterPath + nameof(MultiRowRangeFilter);
+            Name = JavaNames.Filter<MultiRowRangeFilter>();
         }
 
         public Pb.Filter ConvertToPBFilter()

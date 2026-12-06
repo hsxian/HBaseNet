@@ -15,7 +15,7 @@ namespace HBaseNet.Filter
         {
             Operator = @operator;
             Filters = filters.ToList();
-            Name = ConstString.FilterPath + nameof(FilterList);
+            Name = JavaNames.Filter<FilterList>();
         }
 
         public void AddFilters(params IFilter[] filters)

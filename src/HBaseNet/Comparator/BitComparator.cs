@@ -13,7 +13,7 @@ namespace HBaseNet.Comparator
         {
             BitwiseOp = bitwiseOp;
             Comparable = comparable;
-            Name = ConstString.ComparatorPath + nameof(BitComparator);
+            Name = JavaNames.Comparator<BitComparator>();
         }
 
         public Pb.Comparator ConvertToPBComparator()

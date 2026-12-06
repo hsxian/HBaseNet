@@ -12,7 +12,7 @@ namespace HBaseNet.Filter
         public MultipleColumnPrefixFilter(byte[][] sortedPrefixes)
         {
             SortedPrefixes = sortedPrefixes;
-            Name = ConstString.FilterPath + nameof(MultipleColumnPrefixFilter);
+            Name = JavaNames.Filter<MultipleColumnPrefixFilter>();
         }
 
         public Pb.Filter ConvertToPBFilter()

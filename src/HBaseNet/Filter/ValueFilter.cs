@@ -11,7 +11,7 @@ namespace HBaseNet.Filter
         public ValueFilter(CompareFilter compareFilter)
         {
             CompareFilterObj = compareFilter;
-            Name = ConstString.FilterPath + nameof(ValueFilter);
+            Name = JavaNames.Filter<ValueFilter>();
         }
 
         public Pb.Filter ConvertToPBFilter()

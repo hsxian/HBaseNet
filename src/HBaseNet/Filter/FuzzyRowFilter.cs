@@ -12,7 +12,7 @@ namespace HBaseNet.Filter
         public FuzzyRowFilter(BytesBytesPair[] fuzzyKeysData)
         {
             FuzzyKeysData = fuzzyKeysData;
-            Name = ConstString.FilterPath + nameof(FuzzyRowFilter);
+            Name = JavaNames.Filter<FuzzyRowFilter>();
         }
 
         public Pb.Filter ConvertToPBFilter()
