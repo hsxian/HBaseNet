@@ -203,6 +203,9 @@ public class Student
     [HBaseConverter(typeof(DateTimeUnix13Converter))]
     public DateTime Create { get; set; }
 
+    [HBaseConverter(typeof(DateTimeOffsetUnix13Converter))]
+    public DateTimeOffset Updated { get; set; }
+
     [HBaseProperty(family: "special")]
     [HBaseConverter(typeof(JsonStringConverter))]
     public List<string> Courses { get; set; }
