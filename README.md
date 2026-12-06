@@ -6,7 +6,7 @@
 
 A pure C# client for HBase. It talks to ZooKeeper, the HBase master and region servers directly through the HBase RPC wire protocol. No Java shim, no REST/Thrift gateway.
 
-The library targets `netstandard2.1`; the test and sample projects target `net8.0`.
+The library targets `netstandard2.1`; the test and sample projects target `net10.0`.
 
 ## Features
 
@@ -245,8 +245,6 @@ var client = new StandardClient(zkQuorum, new HBase1XAdapter());
 dotnet build HBaseNet.sln
 dotnet test test/HBaseNet.Test/HBaseNet.Test.csproj
 ```
-
-If only a newer .NET runtime is installed, run tests with `DOTNET_ROLL_FORWARD=Major`.
 
 ## Known limitations
 

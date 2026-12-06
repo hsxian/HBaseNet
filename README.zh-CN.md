@@ -6,7 +6,7 @@
 
 纯 C# 实现的 HBase 客户端。它直接通过 ZooKeeper、HBase Master 和 RegionServer 的 RPC 协议通信，不需要 Java 代理层，也不依赖 REST/Thrift 网关。
 
-库的目标框架是 `netstandard2.1`；测试项目和示例项目使用 `net8.0`。
+库的目标框架是 `netstandard2.1`；测试项目和示例项目使用 `net10.0`。
 
 ## 功能
 
@@ -245,8 +245,6 @@ var client = new StandardClient(zkQuorum, new HBase1XAdapter());
 dotnet build HBaseNet.sln
 dotnet test test/HBaseNet.Test/HBaseNet.Test.csproj
 ```
-
-如果本机只装了更高版本的 .NET 运行时，测试时使用 `DOTNET_ROLL_FORWARD=Major`。
 
 ## 已知限制
 
