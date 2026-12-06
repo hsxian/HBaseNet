@@ -4,7 +4,7 @@ namespace HBaseNet.Utility
 {
     public static class DateTimeEx
     {
-        private static readonly DateTime UnixStart = new DateTime(1970, 1, 1);
+        private static readonly DateTime UnixStart = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
         /// <summary>
         /// 13-bit Unix timestamp(ulong)
@@ -18,7 +18,7 @@ namespace HBaseNet.Utility
 
         public static DateTime FromUnixU13(this ulong stamp)
         {
-            return UnixStart.ToLocalTime() + TimeSpan.FromMilliseconds(stamp);
+            return UnixStart.AddMilliseconds(stamp);
         }
     }
 }
