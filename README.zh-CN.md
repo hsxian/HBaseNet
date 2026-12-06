@@ -1,0 +1,262 @@
+# HBaseNet
+
+[![NuGet Badge](https://buildstats.info/nuget/hbasenet)](https://www.nuget.org/packages/HBaseNet)
+
+[English](README.md) · [中文](README.zh-CN.md)
+
+纯 C# 实现的 HBase 客户端。它直接通过 ZooKeeper、HBase Master 和 RegionServer 的 RPC 协议通信，不需要 Java 代理层，也不依赖 REST/Thrift 网关。
+
+库的目标框架是 `netstandard2.1`；测试项目和示例项目使用 `net8.0`。
+
+## 功能
+
+- 直接 RPC 调用：`Get`、`Put`、`Delete`、`Append`、`Increment`、`CheckAndPut`、`Scan`
+- 管理操作：创建/列出/启用/禁用/删除表，获取集群状态
+- 通过 `hbase:meta` 定位 region，并带进程内 region 缓存
+- Filter/Comparator 映射到 HBase Java 类名
+- 基于特性与转换器的 POCO ↔ 列值转换
+- 可替换接缝：`IRpcTransport`、`IConnectionHeaderAdapter`、`IVersionAdapter`
+- 公共客户端方法支持 `CancellationToken`
+
+## 支持与实测版本
+
+声明支持：HBase >= 1.0。
+
+2026-12-06 使用 Docker 实测：
+
+| HBase | 镜像 | 结果 |
+| --- | --- | --- |
+| 1.4 | `harisekhon/hbase:1.4` | 通过 |
+| 2.1.2 | `dajobe/hbase:latest` | 通过 |
+| 2.6.5 | `openeuler/hbase:2.6.5-oe2403sp3` | 通过 |
+| 3.0.0 | `openeuler/hbase:3.0.0-oe2403sp4` | 通过 |
+
+验证过的操作：构建 Admin/Standard 客户端、集群状态、列出/创建/禁用/删除表、Put、Get、Scan、Delete。
+
+测试环境：standalone HBase + 本地文件系统 + Simple Auth。未覆盖 Kerberos/SASL、CellBlock/codec、Multi/BulkLoad、locality 感知以及跨 region 大批量扫描。
+
+## 安装
+
+```bash
+dotnet add package HBaseNet
+```
+
+或直接引用项目：
+
+```xml
+<ProjectReference Include="path/to/HBaseNet/src/HBaseNet/HBaseNet.csproj" />
+```
+
+常用命名空间：
+
+```csharp
+using HBaseNet;
+using HBaseNet.Comparator;
+using HBaseNet.Const;
+using HBaseNet.Filter;
+using HBaseNet.HRpc;
+using HBaseNet.HRpc.Descriptors;
+using HBaseNet.Metadata.Conventions;
+using HBaseNet.Utility;
+using Pb;
+```
+
+## 快速开始
+
+通过 ZooKeeper quorum 构建客户端。定位 master 或 meta region 失败时，`Build()` 返回 `null`。
+
+```csharp
+var zkQuorum = "zookeeper-host:2181";
+
+using var admin = await new AdminClient(zkQuorum).Build();
+using var client = await new StandardClient(zkQuorum).Build();
+if (admin == null || client == null) return;
+```
+
+`AdminClient` 和 `StandardClient` 相互独立，按需构建即可。
+
+## 管理操作
+
+```csharp
+var table = "student";
+var columns = new[]
+{
+    new ColumnFamily("info")
+    {
+        Compression = Compression.GZ,
+        KeepDeletedCells = KeepDeletedCells.TRUE
+    },
+    new ColumnFamily("special")
+    {
+        Compression = Compression.GZ,
+        KeepDeletedCells = KeepDeletedCells.TTL,
+        DataBlockEncoding = DataBlockEncoding.PREFIX
+    }
+};
+
+await admin.CreateTable(new CreateTableCall(table, columns)
+{
+    SplitKeys = new[] { "0", "5" }
+});
+
+var tables = await admin.ListTableNames(new ListTableNamesCall { Regex = table });
+var status = await admin.GetClusterStatus();
+
+await admin.DisableTable(new DisableTableCall(table));
+await admin.DeleteTable(new DeleteTableCall(table));
+```
+
+`CreateTable`、`DeleteTable`、`EnableTable` 和 `DisableTable` 会等待对应的 master procedure。短暂的 `PleaseHoldException` 会在 `Timeout` 时间窗内自动重试。
+
+## 数据操作
+
+```csharp
+var rowKey = "123";
+var values = new Dictionary<string, IDictionary<string, byte[]>>
+{
+    ["info"] = new Dictionary<string, byte[]>
+    {
+        ["name"] = "Anna".ToUtf8Bytes()
+    }
+};
+
+await client.Put(new MutateCall(table, rowKey, values));
+
+var get = await client.Get(new GetCall(table, rowKey));
+var value = get?.Result?.Cell.FirstOrDefault()?.Value.ToStringUtf8();
+
+await client.Append(new MutateCall(table, rowKey, "info", "name", " Lee"));
+var newCount = await client.Increment(new MutateCall(table, rowKey, "info", "count", 1L));
+
+var ok = await client.CheckAndPut(
+    new MutateCall(table, rowKey, values), "info", "name", "Anna".ToUtf8Bytes());
+
+await client.Delete(new MutateCall(table, rowKey, null));
+```
+
+列值始终是 `byte[]`。字符串用 `ToUtf8Bytes()`，数值类型可用 `EndianBitConverter` 转换。
+
+## 扫描与过滤器
+
+`Scan` 返回可释放的 `IScanner`。只要 `CanContinueNext` 为 true 就继续调用 `Next()`。
+
+```csharp
+using var scanner = client.Scan(new ScanCall(table, "1", "9")
+{
+    NumberOfRows = 128
+});
+
+while (scanner.CanContinueNext)
+{
+    var batch = await scanner.Next();
+    if (batch?.Any() != true) continue;
+    foreach (var result in batch)
+    {
+        Console.WriteLine(result.Cell[0].Row.ToStringUtf8());
+    }
+}
+```
+
+过滤器是普通的 `IFilter` 实现：
+
+```csharp
+var comparator = new CompareFilter(CompareType.Equal,
+    new RegexStringComparator("^..6", 0, "UTF-8", "JONI"));
+
+using var scanner = client.Scan(new ScanCall(table, "", "")
+{
+    Filters = new RowFilter(comparator),
+    NumberOfRows = 10
+});
+```
+
+可用的 Filter/Comparator 类位于 `HBaseNet.Filter` 和 `HBaseNet.Comparator`。
+
+## POCO 转换
+
+```csharp
+public class Student
+{
+    public string Name { get; set; }
+    public int Age { get; set; }
+
+    [HBaseConverter(typeof(DateTimeUnix13Converter))]
+    public DateTime Create { get; set; }
+
+    [HBaseProperty(family: "special")]
+    [HBaseConverter(typeof(JsonStringConverter))]
+    public List<string> Courses { get; set; }
+}
+
+var cache = new ConvertCache().BuildCache<Student>(EndianBitConverter.BigEndian);
+var values = HBaseConvert.Instance.ConvertToDictionary(student, cache);
+await client.Put(new MutateCall(table, rowKey, values));
+
+using var scanner = client.Scan(new ScanCall(table, "", ""));
+while (scanner.CanContinueNext)
+{
+    var batch = await scanner.Next();
+    var students = HBaseConvert.Instance.ConvertToCustom<Student>(batch, cache);
+}
+```
+
+可运行的完整示例见 [Samples/HBaseNet.Console/Program.cs](Samples/HBaseNet.Console/Program.cs)。
+
+## 配置与日志
+
+`HBaseConfig.Instance` 是进程级单例，用于获取 `ILoggerFactory`。
+
+```csharp
+HBaseConfig.Instance.ServiceProvider = new ServiceCollection()
+    .AddLogging(builder => builder.AddConsole())
+    .BuildServiceProvider();
+```
+
+客户端常用配置：
+
+```csharp
+var client = new StandardClient(zkQuorum)
+{
+    HBaseRoot = "/hbase",       // master/meta znode 的父路径
+    EffectiveUser = "root",     // Simple Auth 用户
+    Timeout = TimeSpan.FromSeconds(30),
+    RetryCount = 5,
+    CallQueueSize = 150
+};
+```
+
+`HBaseRoot` 只替换父路径，不等同于完整的 ZooKeeper chroot 支持。
+
+## 可扩展性
+
+```csharp
+var client = new StandardClient(zkQuorum, new HBase1XAdapter());
+```
+
+- `IVersionAdapter` 收口版本差异：master/meta znode 名、meta 表名、procedure 方法名。
+- `IRpcTransport` 负责原始帧收发，默认实现是 `SocketRpcTransport`。
+- `IConnectionHeaderAdapter` 构造连接头，默认实现是 `SimpleConnectionHeaderAdapter`。
+
+`RegionClient` 也支持注入 transport 和连接头 adapter，方便测试。
+
+## 编译与测试
+
+```bash
+dotnet build HBaseNet.sln
+dotnet test test/HBaseNet.Test/HBaseNet.Test.csproj
+```
+
+如果本机只装了更高版本的 .NET 运行时，测试时使用 `DOTNET_ROLL_FORWARD=Major`。
+
+## 已知限制
+
+- 仅支持 Simple Auth；不支持 Kerberos、SASL、TLS 或 RPC 加密
+- 不支持 CellBlock、codec 或 compressor 协商
+- 不支持 `Multi`、`BulkLoadHFile`
+- 不支持 locality/rack 感知
+- `SocketRpcTransport` 内部的 socket 读取仍是同步实现
+- `IStandardClient`/`IAdminClient` 仍暴露 HBase Call 和 protobuf 类型
+
+## 许可证
+
+Apache-2.0，详见 [LICENSE](LICENSE)。
