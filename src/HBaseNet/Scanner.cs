@@ -22,10 +22,13 @@ namespace HBaseNet
         public bool CanContinueNext { get; private set; } = true;
         private List<Result> _results;
         private bool _closed;
-        private readonly IStandardClient _client;
+        private readonly IRegionRpcClient _client;
         protected readonly ILogger<Scanner> _logger;
         private static byte[] _rowPadding = new byte[] { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
-        public Scanner(IStandardClient client, ScanCall rpc)
+        public Scanner(StandardClient client, ScanCall rpc) : this((IRegionRpcClient)client, rpc)
+        {
+        }
+        private Scanner(IRegionRpcClient client, ScanCall rpc)
         {
             _logger = HBaseConfig.Instance.LoggerFactory?.CreateLogger<Scanner>() ?? new DebugLogger<Scanner>();
             _client = client;

@@ -271,7 +271,7 @@ dotnet test test/HBaseNet.Test/HBaseNet.Test.csproj
 - Simple Auth only; no Kerberos, SASL, TLS or RPC encryption
 - CellBlock decoding supports `KeyValueCodec`; no compressor negotiation or tag writing
 - No locality/rack awareness
-- `IStandardClient`/`IAdminClient` still expose HBase call and protobuf types
+- `IStandardClient`/`IAdminClient` still expose HBase call and protobuf response types; `SendRPCToRegion` is concrete-only
 
 ## License
 

@@ -19,7 +19,7 @@ using RegionInfo = HBaseNet.Region.RegionInfo;
 
 namespace HBaseNet
 {
-    public class StandardClient : CommonClient, IStandardClient
+    public class StandardClient : CommonClient, IStandardClient, IRegionRpcClient
     {
         private readonly byte[] _metaTableName;
         private readonly Dictionary<string, string[]> _infoFamily;

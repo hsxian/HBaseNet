@@ -271,7 +271,7 @@ dotnet test test/HBaseNet.Test/HBaseNet.Test.csproj
 - 仅支持 Simple Auth；不支持 Kerberos、SASL、TLS 或 RPC 加密
 - CellBlock 解码仅支持 `KeyValueCodec`；不支持 compressor 协商或写入 tags
 - 不支持 locality/rack 感知
-- `IStandardClient`/`IAdminClient` 仍暴露 HBase Call 和 protobuf 类型
+- `IStandardClient`/`IAdminClient` 仍暴露 HBase Call 和 protobuf 响应类型；`SendRPCToRegion` 仅保留在具体类上
 
 ## 许可证
 
