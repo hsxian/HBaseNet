@@ -103,6 +103,10 @@ namespace HBaseNet.Console
             sth.Restart();
             await sto.ExecScan();
             Log.Logger.Information($"exec scan,take :{sth.Elapsed}");
+            sth.Restart();
+            await sto.ExecFilter();
+            Log.Logger.Information($"exec filter,take :{sth.Elapsed}");
+
             await sto.ExecScanAndDelete();
 
             Console.WriteLine($"Do you want to delete table {Table}?(y)");

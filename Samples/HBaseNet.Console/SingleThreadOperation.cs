@@ -147,5 +147,22 @@ namespace HBaseNet.Console
             result = await _client.CheckAndPut(put, ConstString.DefaultFamily, "key", null, new CancellationToken());
             Log.Information($"check and put key:{rowKey} again,result:{result}");
         }
+        public async Task ExecFilter()
+        {
+            var ch = '6';
+            var sc = new ScanCall(Program.Table, "", "") { NumberOfRows = 10 };
+            var reg = new Filter.CompareFilter(CompareType.Equal, new Comparator.RegexStringComparator($"^..{ch}", 0, "UTF-8", "JONI"));
+            sc.Filters = new Filter.RowFilter(reg);
+            Log.Information($"use RegexStringComparator of RowFilter to scan, request count:{sc.NumberOfRows}");
+            using var scanner = _client.Scan(sc);
+            var scanResults = await scanner.Next();
+            if (null == scanResults) return;
+            foreach (var result in scanResults)
+            {
+                var rowKey = result.Cell.Select(t => t.Row.ToStringUtf8()).FirstOrDefault();
+                if (rowKey == null) continue;
+                Log.Logger.Information($"RegexStringComparator of RowFilter, key: {rowKey}, hit char[{ch}] at index(2): {rowKey[2] == ch}");
+            }
+        }
     }
 }
