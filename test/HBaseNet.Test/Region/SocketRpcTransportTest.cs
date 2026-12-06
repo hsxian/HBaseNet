@@ -26,7 +26,7 @@ namespace HBaseNet.Test.Region
                     using (var server = await listener.AcceptTcpClientAsync())
                     using (var cts = new CancellationTokenSource(200))
                     {
-                        Assert.ThrowsAsync<OperationCanceledException>(async () =>
+                        await Assert.ThrowsAsync<OperationCanceledException>(async () =>
                             await transport.ReceiveFrameAsync(cts.Token));
                     }
                 }

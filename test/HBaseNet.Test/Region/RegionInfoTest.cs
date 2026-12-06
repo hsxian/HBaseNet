@@ -90,11 +90,10 @@ namespace HBaseNet.Test.Region
         [Test]
         public void TestCompareBogusName()
         {
-            var action = new TestDelegate(() => { RegionInfo.Compare("bogus".ToUtf8Bytes(), "bogus".ToUtf8Bytes()); });
-            var exception = Assert.Catch(action);
+            var exception = Assert.Throws<Exception>(() =>
+                RegionInfo.Compare("bogus".ToUtf8Bytes(), "bogus".ToUtf8Bytes()));
             const string expectedMsg = "No comma found in 'bogus' after offset 5";
-            var actualMsg = exception.Message;
-            Assert.AreEqual(expectedMsg, actualMsg);
+            Assert.That(exception.Message, Is.EqualTo(expectedMsg));
         }
     }
 }
