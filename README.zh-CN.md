@@ -16,6 +16,8 @@
 - 通过 `hbase:meta` 定位 region，并带进程内 region 缓存
 - Filter/Comparator 映射到 HBase Java 类名
 - 基于特性与转换器的 POCO ↔ 列值转换
+- 复用同一映射缓存的强类型 `Get<T>` / `Put<T>` / `Scan<T>` 扩展
+- RPC、版本、认证、描述符和正则配置改用枚举，wire 字符串仍显式固定
 - 可替换接缝：`IRpcTransport`、`IConnectionHeaderAdapter`、`IVersionAdapter`
 - 公共客户端方法支持 `CancellationToken`
 
@@ -25,14 +27,14 @@
 
 2026-12-06 使用 Docker 实测：
 
-| HBase | 镜像 | 结果 |
+| HBase | 镜像 | 强类型集成测试 |
 | --- | --- | --- |
 | 1.4 | `harisekhon/hbase:1.4` | 通过 |
 | 2.1.2 | `dajobe/hbase:latest` | 通过 |
-| 2.6.5 | `openeuler/hbase:2.6.5-oe2403sp3` | 通过 |
+| 2.6.5 | `openeuler/hbase:2.6.5-oe2403sp3` | 早前验证通过 |
 | 3.0.0 | `openeuler/hbase:3.0.0-oe2403sp4` | 通过 |
 
-验证过的操作：构建 Admin/Standard 客户端、集群状态、列出/创建/禁用/删除表、Put、Get、Scan、Delete、Multi 以及 BulkLoadHFile 的 RPC 路径。真正的 bulk load 还需要 RegionServer 能访问的 HFile 路径。
+强类型集成测试覆盖：构建 Admin/Standard 客户端、集群状态、建表/删表、强类型 `Put`/`Get`/`Scan`、枚举属性、`Multi` 和删除行。真正的 bulk load 还需要 RegionServer 能访问的 HFile 路径，不在该测试内。
 
 测试环境：standalone HBase + 本地文件系统 + Simple Auth。未覆盖 Kerberos/SASL、CellBlock/codec、Multi/BulkLoad、locality 感知以及跨 region 大批量扫描。
 
@@ -135,7 +137,31 @@ var ok = await client.CheckAndPut(
 await client.Delete(new MutateCall(table, rowKey, null));
 ```
 
-列值始终是 `byte[]`。字符串用 `ToUtf8Bytes()`，数值类型可用 `EndianBitConverter` 转换。
+底层 API 的列值始终是 `byte[]`。字符串用 `ToUtf8Bytes()`，数值类型可用 `EndianBitConverter` 转换。强类型扩展会代为完成这些映射：
+
+```csharp
+await client.Put(table.ToUtf8Bytes(), rowKey.ToUtf8Bytes(), new Student
+{
+    Name = "Anna",
+    Age = 20,
+    State = StudentState.Active
+});
+
+var student = await client.Get<Student>(new GetCall(table, rowKey));
+```
+
+`Get<T>` 在行没有任何 cell 时返回 `default`。`Scan<T>` 每个扫描器只构建一次映射缓存：
+
+```csharp
+using var scanner = client.Scan<Student>(new ScanCall(table, "", ""));
+while (scanner.CanContinueNext)
+{
+    var students = await scanner.Next();
+    if (students?.Any() != true) continue;
+}
+```
+
+枚举属性按枚举名的 UTF-8 字节写入，已有字符串列仍可读取。
 
 `Multi` 批量执行同一个 region 内的调用；`BulkLoadHFile` 传入 RegionServer 可访问的 HFile 路径。
 
@@ -181,7 +207,8 @@ while (scanner.CanContinueNext)
 
 ```csharp
 var comparator = new CompareFilter(CompareType.Equal,
-    new RegexStringComparator("^..6", 0, "UTF-8", "JONI"));
+    new HBaseNet.Comparator.RegexStringComparator(
+        "^..6", 0, RegexCharset.Utf8, RegexEngine.Joni));
 
 using var scanner = client.Scan(new ScanCall(table, "", "")
 {
@@ -194,11 +221,16 @@ using var scanner = client.Scan(new ScanCall(table, "", "")
 
 ## POCO 转换
 
+先在模型上声明映射：
+
 ```csharp
+public enum StudentState { Active, Graduated }
+
 public class Student
 {
     public string Name { get; set; }
     public int Age { get; set; }
+    public StudentState State { get; set; }
 
     [HBaseConverter(typeof(DateTimeUnix13Converter))]
     public DateTime Create { get; set; }
@@ -210,17 +242,21 @@ public class Student
     [HBaseConverter(typeof(JsonStringConverter))]
     public List<string> Courses { get; set; }
 }
+```
 
+`Put<T>`、`Get<T>`、`Scan<T>` 内部会构建 `ConvertCache`。需要复用时也可以显式传入：
+
+```csharp
 var cache = new ConvertCache().BuildCache<Student>(EndianBitConverter.BigEndian);
-var values = HBaseConvert.Instance.ConvertToDictionary(student, cache);
-await client.Put(new MutateCall(table, rowKey, values));
+await client.Put(table.ToUtf8Bytes(), rowKey.ToUtf8Bytes(), student, cache);
+var loaded = await client.Get<Student>(new GetCall(table, rowKey), cache);
+```
 
-using var scanner = client.Scan(new ScanCall(table, "", ""));
-while (scanner.CanContinueNext)
-{
-    var batch = await scanner.Next();
-    var students = HBaseConvert.Instance.ConvertToCustom<Student>(batch, cache);
-}
+自定义流程仍可手动转换：
+
+```csharp
+var values = HBaseConvert.Instance.ConvertToDictionary(student, cache);
+var students = HBaseConvert.Instance.ConvertToCustom<Student>(results, cache);
 ```
 
 可运行的完整示例见 [Samples/HBaseNet.Console/Program.cs](Samples/HBaseNet.Console/Program.cs)。
@@ -266,7 +302,35 @@ var client = new StandardClient(zkQuorum, new HBase1XAdapter());
 
 ```bash
 dotnet build HBaseNet.sln
-dotnet test test/HBaseNet.Test/HBaseNet.Test.csproj
+dotnet test HBaseNet.sln
+```
+
+集成测试位于 `Integration` 分类；未设置 `HBaseNet_ZkQuorum` 时会自动忽略。使用 host network 的容器共用 2181 端口，需逐个运行。
+
+```bash
+# HBase 3.0.0（host network）
+docker start hbase30
+HBaseNet_ZkQuorum=127.0.0.1:2181 HBaseNet_Version=3.0.0 \
+  dotnet test test/HBaseNet.Test/HBaseNet.Test.csproj \
+  --filter 'TestCategory=Integration'
+
+# HBase 2.1.2（bridge network，先读取容器 IP）
+docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' hbase-docker
+HBaseNet_ZkQuorum=<容器IP>:2181 HBaseNet_Version=2.1.2 \
+  dotnet test test/HBaseNet.Test/HBaseNet.Test.csproj \
+  --filter 'TestCategory=Integration'
+
+# HBase 1.4（host network）
+docker stop hbase30 && docker start hbase14
+# 重启后 master 可能需要在 ZooKeeper 就绪后手动拉起：
+docker exec hbase14 /hbase/bin/hbase-daemon.sh start master
+docker exec hbase14 /hbase/bin/hbase-daemon.sh start regionserver
+HBaseNet_ZkQuorum=127.0.0.1:2181 HBaseNet_Version=1.4 \
+  dotnet test test/HBaseNet.Test/HBaseNet.Test.csproj \
+  --filter 'TestCategory=Integration'
+
+# 恢复原始容器状态
+docker stop hbase14 && docker start hbase30
 ```
 
 ## 已知限制
@@ -274,7 +338,7 @@ dotnet test test/HBaseNet.Test/HBaseNet.Test.csproj
 - 仅支持 Simple Auth；不支持 Kerberos、SASL、TLS 或 RPC 加密
 - CellBlock 解码仅支持 `KeyValueCodec`；不支持 compressor 协商或写入 tags
 - 不支持 locality/rack 感知
-- `IStandardClient`/`IAdminClient` 仍暴露 HBase Call 和 protobuf 响应类型；`SendRPCToRegion` 仅保留在具体类上
+- `IStandardClient`/`IAdminClient` 仍暴露 HBase Call 和 protobuf 响应类型；强类型 `Get<T>`/`Put<T>`/`Scan<T>` 是可选扩展，`SendRPCToRegion` 仅保留在具体类上
 
 ## 许可证
 
