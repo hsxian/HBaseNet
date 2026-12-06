@@ -34,7 +34,7 @@ namespace HBaseNet.HRpc
         {
         }
 
-        public override string Name => "Get";
+        public override string Name => MethodName(RpcMethod.Get);
 
         public override byte[] Serialize()
         {

@@ -6,7 +6,7 @@ namespace HBaseNet.HRpc
 {
     public class ListTableNamesCall : BaseCall
     {
-        public override string Name => "GetTableNames";
+        public override string Name => MethodName(RpcMethod.GetTableNames);
 
         public bool IncludeSysTables { get; set; }
         public string Regex { get; set; } = ".*";

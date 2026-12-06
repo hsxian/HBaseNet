@@ -6,7 +6,7 @@ namespace HBaseNet.HRpc
 {
     public class DisableTableCall : BaseCall
     {
-        public override string Name => "DisableTable";
+        public override string Name => MethodName(RpcMethod.DisableTable);
 
         public DisableTableCall(byte[] table)
         {

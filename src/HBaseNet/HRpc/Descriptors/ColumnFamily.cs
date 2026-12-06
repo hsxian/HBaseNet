@@ -1,4 +1,5 @@
 using Google.Protobuf;
+using HBaseNet.Const;
 using HBaseNet.Utility;
 using Pb;
 
@@ -35,59 +36,26 @@ namespace HBaseNet.HRpc.Descriptors
             {
                 Name = ByteString.CopyFrom(Name)
             };
-            schema.Attributes.Add(new BytesBytesPair
-            {
-                First = ByteString.CopyFromUtf8("VERSIONS"),
-                Second = ByteString.CopyFromUtf8(MaxVersions.ToString())
-            });
-            schema.Attributes.Add(new BytesBytesPair
-            {
-                First = ByteString.CopyFromUtf8("TTl"),
-                Second = ByteString.CopyFromUtf8(TTL.ToString())
-            });
-            schema.Attributes.Add(new BytesBytesPair
-            {
-                First = ByteString.CopyFromUtf8("MIN_VERSIONS"),
-                Second = ByteString.CopyFromUtf8(MinVersion.ToString())
-            });
-            schema.Attributes.Add(new BytesBytesPair
-            {
-                First = ByteString.CopyFromUtf8("KEEP_DELETED_CELLS"),
-                Second = ByteString.CopyFromUtf8(KeepDeletedCells.ToString())
-            });
-            schema.Attributes.Add(new BytesBytesPair
-            {
-                First = ByteString.CopyFromUtf8("BLOCKSIZE"),
-                Second = ByteString.CopyFromUtf8(BlockSize.ToString())
-            });
-
-            schema.Attributes.Add(new BytesBytesPair
-            {
-                First = ByteString.CopyFromUtf8("COMPRESSION"),
-                Second = ByteString.CopyFromUtf8(Compression.ToString())
-            });
-            schema.Attributes.Add(new BytesBytesPair
-            {
-                First = ByteString.CopyFromUtf8("BLOCKCACHE"),
-                Second = ByteString.CopyFromUtf8(IsBlockCache.ToString())
-            });
-            schema.Attributes.Add(new BytesBytesPair
-            {
-                First = ByteString.CopyFromUtf8("BLOOMFILTER"),
-                Second = ByteString.CopyFromUtf8(BloomFilter.ToString())
-            });
-            schema.Attributes.Add(new BytesBytesPair
-            {
-                First = ByteString.CopyFromUtf8("REPLICATION_SCOPE"),
-                Second = ByteString.CopyFromUtf8(ReplicationScope.ToString())
-            });
-            schema.Attributes.Add(new BytesBytesPair
-            {
-                First = ByteString.CopyFromUtf8("DATA_BLOCK_ENCODING"),
-                Second = ByteString.CopyFromUtf8(DataBlockEncoding.ToString())
-            });
-
+            AddAttribute(schema, ColumnFamilyOption.Versions, MaxVersions.ToString());
+            AddAttribute(schema, ColumnFamilyOption.Ttl, TTL.ToString());
+            AddAttribute(schema, ColumnFamilyOption.MinVersions, MinVersion.ToString());
+            AddAttribute(schema, ColumnFamilyOption.KeepDeletedCells, WireValue.Of(KeepDeletedCells));
+            AddAttribute(schema, ColumnFamilyOption.BlockSize, BlockSize.ToString());
+            AddAttribute(schema, ColumnFamilyOption.Compression, WireValue.Of(Compression));
+            AddAttribute(schema, ColumnFamilyOption.BlockCache, IsBlockCache.ToString());
+            AddAttribute(schema, ColumnFamilyOption.BloomFilter, WireValue.Of(BloomFilter));
+            AddAttribute(schema, ColumnFamilyOption.ReplicationScope, ReplicationScope.ToString());
+            AddAttribute(schema, ColumnFamilyOption.DataBlockEncoding, WireValue.Of(DataBlockEncoding));
             return schema;
+        }
+
+        private static void AddAttribute(ColumnFamilySchema schema, ColumnFamilyOption option, string value)
+        {
+            schema.Attributes.Add(new BytesBytesPair
+            {
+                First = ByteString.CopyFromUtf8(WireValue.Of(option)),
+                Second = ByteString.CopyFromUtf8(value)
+            });
         }
     }
 }

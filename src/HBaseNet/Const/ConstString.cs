@@ -2,14 +2,14 @@ namespace HBaseNet.Const
 {
     public static class ConstString
     {
-        public static string RegionInfo = "regioninfo";
-        public static string Server = "server";
-        public static string FilterPath = "org.apache.hadoop.hbase.filter.";
-        public static string ComparatorPath = "org.apache.hadoop.hbase.filter.";
-        public static string DefaultHBaseRoot = "/hbase";
-        public static string Master = "/master";
-        public static string MetaRegion = "/meta-region-server";
-        public static string DefaultEffectiveUser = "root";
-        public static string DefaultFamily = "info";
+        public const string RegionInfo = ProtocolConstants.RegionInfoQualifier;
+        public const string Server = ProtocolConstants.ServerQualifier;
+        public const string FilterPath = ProtocolConstants.JavaFilterPrefix;
+        public const string ComparatorPath = ProtocolConstants.JavaFilterPrefix;
+        public const string DefaultHBaseRoot = ProtocolConstants.HBaseRoot;
+        public const string Master = ProtocolConstants.MasterZNode;
+        public const string MetaRegion = ProtocolConstants.MetaZNode;
+        public const string DefaultEffectiveUser = ProtocolConstants.DefaultEffectiveUser;
+        public const string DefaultFamily = ProtocolConstants.DefaultFamily;
     }
 }

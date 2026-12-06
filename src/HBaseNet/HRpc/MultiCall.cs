@@ -10,7 +10,7 @@ namespace HBaseNet.HRpc
     public class MultiCall : BaseCall
     {
         public IReadOnlyList<ICall> Calls { get; }
-        public override string Name => "Multi";
+        public override string Name => MethodName(RpcMethod.Multi);
 
         public MultiCall(byte[] table, byte[] key, IEnumerable<ICall> calls)
         {

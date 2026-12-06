@@ -6,7 +6,7 @@ namespace HBaseNet.HRpc
 {
     public class GetClusterStatusCall : BaseCall
     {
-        public override string Name => "GetClusterStatus";
+        public override string Name => MethodName(RpcMethod.GetClusterStatus);
 
         public override IMessage ParseResponseFrom(byte[] bts)
         {

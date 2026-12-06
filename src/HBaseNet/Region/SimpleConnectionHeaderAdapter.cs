@@ -1,5 +1,6 @@
 using BitConverter;
 using Google.Protobuf;
+using HBaseNet.Const;
 using HBaseNet.Utility;
 using Pb;
 
@@ -7,7 +8,7 @@ namespace HBaseNet.Region
 {
     public class SimpleConnectionHeaderAdapter : IConnectionHeaderAdapter
     {
-        public string Profile => "simple";
+        public AuthProfile Profile => AuthProfile.Simple;
         public string CellBlockCodecClass { get; set; } = CellBlockCodec.KeyValueCodecClass;
         public string CellBlockCompressorClass { get; set; }
 
@@ -16,12 +17,12 @@ namespace HBaseNet.Region
             var header = new ConnectionHeader
             {
                 UserInfo = new UserInformation { EffectiveUser = effectiveUser },
-                ServiceName = type.ToString()
+                ServiceName = WireValue.Of(type)
             };
             if (CellBlockCodecClass != null) header.CellBlockCodecClass = CellBlockCodecClass;
             if (CellBlockCompressorClass != null) header.CellBlockCompressorClass = CellBlockCompressorClass;
             var data = header.ToByteArray();
-            var magic = "HBas\x00\x50".ToUtf8Bytes(); // \x50 = Simple Auth.
+            var magic = ProtocolConstants.SimpleAuthMagic.ToUtf8Bytes(); // \x50 = Simple Auth.
             var buf = new byte[magic.Length + 4 + data.Length];
             magic.CopyTo(buf, 0);
             EndianBitConverter.BigEndian.GetBytes((uint)data.Length).CopyTo(buf, magic.Length);

@@ -1,11 +1,13 @@
+using HBaseNet.HRpc;
+
 namespace HBaseNet.Version
 {
     public interface IVersionAdapter
     {
-        string Profile { get; }
+        HBaseVersion Profile { get; }
         string MasterZNode { get; }
         string MetaZNode { get; }
         string MetaTableName { get; }
-        string ProcedureStateMethod { get; }
+        RpcMethod ProcedureStateMethod { get; }
     }
 }

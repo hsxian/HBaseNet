@@ -13,7 +13,7 @@ namespace HBaseNet.Const
         /// </summary>
         public const byte Colon = (byte)':';
         public const byte P = (byte)'P';
-        public static byte[] DefaultNamespace = "default".ToUtf8Bytes();
+        public static byte[] DefaultNamespace = ProtocolConstants.DefaultNamespace.ToUtf8Bytes();
         public static byte[] DefaultFamily = ConstString.DefaultFamily.ToUtf8Bytes();
     }
 }

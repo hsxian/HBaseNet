@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Google.Protobuf;
+using HBaseNet.Const;
 using Pb;
 using RegionInfo = HBaseNet.Region.RegionInfo;
 
@@ -18,6 +19,8 @@ namespace HBaseNet.HRpc
 
         public abstract byte[] Serialize();
         public abstract IMessage ParseResponseFrom(byte[] bts);
+
+        protected static string MethodName(RpcMethod method) => WireValue.Of(method);
 
         protected RegionSpecifier GetRegionSpecifier()
         {

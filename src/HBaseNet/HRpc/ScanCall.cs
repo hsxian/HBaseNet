@@ -40,7 +40,7 @@ namespace HBaseNet.HRpc
             Key = startRow;
         }
 
-        public override string Name => "Scan";
+        public override string Name => MethodName(RpcMethod.Scan);
 
         public override byte[] Serialize()
         {

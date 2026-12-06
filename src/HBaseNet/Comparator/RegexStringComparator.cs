@@ -22,14 +22,14 @@ namespace HBaseNet.Comparator
         public RegexStringComparator(
             string pattern,
             int patternFlags,
-            string charset = "UTF-8",
-            string engine = "JAVA"
+            RegexCharset charset = RegexCharset.Utf8,
+            RegexEngine engine = RegexEngine.Java
         )
         {
             Pattern = pattern;
             PatternFlags = patternFlags;
-            Charset = charset;
-            Engine = engine;
+            Charset = WireValue.Of(charset);
+            Engine = WireValue.Of(engine);
             Name = JavaNames.Comparator<RegexStringComparator>();
         }
 

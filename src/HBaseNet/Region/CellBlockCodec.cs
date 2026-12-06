@@ -2,13 +2,14 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using Google.Protobuf;
+using HBaseNet.Const;
 using Pb;
 
 namespace HBaseNet.Region
 {
     public static class CellBlockCodec
     {
-        public const string KeyValueCodecClass = "org.apache.hadoop.hbase.codec.KeyValueCodec";
+        public const string KeyValueCodecClass = ProtocolConstants.JavaCodecClass;
 
         public static IList<Cell> Decode(byte[] block)
         {

@@ -7,15 +7,16 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using HBaseNet.Utility;
+using HBaseNet.Version;
 
 namespace HBaseNet.Region
 {
     public class SocketRpcTransport : IRpcTransport
     {
         private Socket _socket;
-        public string Profile { get; }
+        public HBaseVersion Profile { get; }
 
-        public SocketRpcTransport(string profile = "1.x")
+        public SocketRpcTransport(HBaseVersion profile = HBaseVersion.V1X)
         {
             Profile = profile;
         }

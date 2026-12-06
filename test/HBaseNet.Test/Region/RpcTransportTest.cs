@@ -10,6 +10,7 @@ using Google.Protobuf;
 using HBaseNet.HRpc;
 using HBaseNet.Region;
 using HBaseNet.Utility;
+using HBaseNet.Version;
 using NUnit.Framework;
 using Pb;
 
@@ -157,13 +158,13 @@ namespace HBaseNet.Test.Region
 
         private class StubHeaderAdapter : IConnectionHeaderAdapter
         {
-            public string Profile => "stub";
+            public AuthProfile Profile => AuthProfile.Simple;
             public byte[] Build(RegionType type, string effectiveUser) => new byte[] { 1, 2, 3 };
         }
 
         private class FakeRpcTransport : IRpcTransport
         {
-            public string Profile => "1.x";
+            public HBaseVersion Profile => HBaseVersion.V1X;
             public ConcurrentQueue<byte[]> Incoming { get; } = new ConcurrentQueue<byte[]>();
             public ConcurrentQueue<byte[]> Sent { get; } = new ConcurrentQueue<byte[]>();
 

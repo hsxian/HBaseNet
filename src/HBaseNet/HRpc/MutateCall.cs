@@ -52,7 +52,7 @@ namespace HBaseNet.HRpc
         {
         }
 
-        public override string Name => "Mutate";
+        public override string Name => MethodName(RpcMethod.Mutate);
 
         public MutateRequest SerializeToProto()
         {

@@ -13,15 +13,16 @@ namespace HBaseNet.Region.Exceptions
                 message += $" at {response.Hostname}:{response.Port}";
             }
 
-            if (response.DoNotRetry || ExceptionMap.IsMatch<DoNotRetryIOException>(response.ExceptionClassName))
+            var exception = ExceptionMap.Parse(response.ExceptionClassName);
+            if (response.DoNotRetry || ExceptionMap.IsMatch<DoNotRetryIOException>(exception))
             {
                 return new DoNotRetryIOException(message);
             }
-            if (ExceptionMap.IsMatch<CallQueueTooBigException>(response.ExceptionClassName))
+            if (ExceptionMap.IsMatch<CallQueueTooBigException>(exception))
             {
                 return new CallQueueTooBigException();
             }
-            if (ExceptionMap.IsMatch<RetryableException>(response.ExceptionClassName))
+            if (ExceptionMap.IsMatch<RetryableException>(exception))
             {
                 return new RetryableException(message);
             }

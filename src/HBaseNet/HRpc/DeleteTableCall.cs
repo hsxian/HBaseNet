@@ -6,7 +6,7 @@ namespace HBaseNet.HRpc
 {
     public class DeleteTableCall : BaseCall
     {
-        public override string Name => "DeleteTable";
+        public override string Name => MethodName(RpcMethod.DeleteTable);
 
         public DeleteTableCall(byte[] table)
         {

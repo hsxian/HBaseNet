@@ -6,7 +6,7 @@ namespace HBaseNet.HRpc
 {
     public class EnableTableCall : BaseCall
     {
-        public override string Name => "EnableTable";
+        public override string Name => MethodName(RpcMethod.EnableTable);
 
         public EnableTableCall(byte[] table)
         {

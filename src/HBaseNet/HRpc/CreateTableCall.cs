@@ -10,7 +10,7 @@ namespace HBaseNet.HRpc
     public class CreateTableCall : BaseCall
     {
         public IEnumerable<ColumnFamily> Columns { get; }
-        public override string Name => "CreateTable";
+        public override string Name => MethodName(RpcMethod.CreateTable);
         public string[] SplitKeys { get; set; }
 
         public CreateTableCall(byte[] table, IEnumerable<ColumnFamily> columns)

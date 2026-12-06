@@ -147,7 +147,7 @@ namespace HBaseNet.Console
         {
             var ch = '6';
             var sc = new ScanCall(Program.Table, "", "") { NumberOfRows = 10 };
-            var reg = new Filter.CompareFilter(CompareType.Equal, new Comparator.RegexStringComparator($"^..{ch}", 0, "UTF-8", "JONI"));
+            var reg = new Filter.CompareFilter(CompareType.Equal, new Comparator.RegexStringComparator($"^..{ch}", 0, RegexCharset.Utf8, RegexEngine.Joni));
             sc.Filters = new Filter.RowFilter(reg);
             Log.Information($"use RegexStringComparator of RowFilter to scan, request count:{sc.NumberOfRows}");
             using var scanner = _client.Scan(sc);

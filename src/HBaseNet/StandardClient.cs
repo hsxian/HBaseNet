@@ -40,10 +40,14 @@ namespace HBaseNet
             ZkQuorum = zkQuorum;
             _infoFamily = new Dictionary<string, string[]>
             {
-                {"info", null}
+                {ConstString.DefaultFamily, null}
             };
             _metaTableName = VersionAdapter.MetaTableName.ToUtf8Bytes();
-            _metaRegionInfo = new RegionInfo(0, "hbase".ToUtf8Bytes(), "meta".ToUtf8Bytes(), "hbase:meta,,1".ToUtf8Bytes(), null);
+            _metaRegionInfo = new RegionInfo(0,
+                ProtocolConstants.MetaNamespace.ToUtf8Bytes(),
+                ProtocolConstants.MetaQualifier.ToUtf8Bytes(),
+                ProtocolConstants.MetaRegionName.ToUtf8Bytes(),
+                null);
             _cache = new RegionCache();
             _loadRegionQueue = new ConcurrentQueue<ICall>();
             ProcessResolveRegionTask();

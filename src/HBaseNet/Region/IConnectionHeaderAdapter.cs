@@ -2,7 +2,7 @@ namespace HBaseNet.Region
 {
     public interface IConnectionHeaderAdapter
     {
-        string Profile { get; }
+        AuthProfile Profile { get; }
         byte[] Build(RegionType type, string effectiveUser);
     }
 }

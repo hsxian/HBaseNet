@@ -9,7 +9,7 @@ namespace HBaseNet.HRpc
     {
         public IDictionary<string, string> FamilyPaths { get; }
         public bool AssignSeqNum { get; set; }
-        public override string Name => "BulkLoadHFile";
+        public override string Name => MethodName(RpcMethod.BulkLoadHFile);
 
         public BulkLoadHFileCall(byte[] table, byte[] key, IDictionary<string, string> familyPaths)
         {
