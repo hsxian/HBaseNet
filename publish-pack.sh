@@ -1,2 +1,2 @@
 cd src/HBaseNet/
-dotnet pack -c realse
+dotnet pack -c Release
