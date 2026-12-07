@@ -1,12 +1,7 @@
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using BitConverter;
-using Bogus;
-using Bogus.Extensions;
 using HBaseNet.Comparator;
 using HBaseNet.Console.Models;
 using HBaseNet.Const;
@@ -20,145 +15,162 @@ namespace HBaseNet.Console
     public class SingleThreadOperation
     {
         private readonly IStandardClient _client;
+        private readonly string _table;
+        private readonly byte[] _tableBytes;
+        private readonly StudentData _data;
+        private readonly int _scanBatchSize;
 
-        public SingleThreadOperation(IStandardClient client)
+        public SingleThreadOperation(IStandardClient client, string table, StudentData data, int scanBatchSize)
         {
             _client = client;
-            Randomizer.Seed = new Random(DateTime.Now.Millisecond);
+            _table = table;
+            _tableBytes = table.ToUtf8Bytes();
+            _data = data;
+            _scanBatchSize = scanBatchSize;
         }
 
         public async Task ExecPut(int count)
         {
             for (var i = 0; i < count; i++)
             {
-                var rowKey = Program.GenerateRandomKey();
-                var student = Program.StudentFaker.Generate();
-                await _client.Put(Program.Table.ToUtf8Bytes(), rowKey.ToUtf8Bytes(), student);
+                await _client.Put(_tableBytes, _data.NewRowKey().ToUtf8Bytes(), _data.Generate());
             }
+        }
+
+        public async Task ExecTypedRoundTrip()
+        {
+            var rowKey = _data.NewRowKey();
+            var source = _data.Generate();
+            await _client.Put(_tableBytes, rowKey.ToUtf8Bytes(), source);
+            var loaded = await _client.Get<Student>(new GetCall(_table, rowKey));
+            if (loaded?.Name != source.Name || loaded.Age != source.Age)
+            {
+                throw new InvalidOperationException($"typed round-trip failed at key: {rowKey}");
+            }
+
+            Log.Information($"typed round-trip at key:{rowKey},success");
         }
 
         public async Task ExecScan()
         {
-            var sc = new ScanCall(Program.Table, "", "g")
-            {
-                // Families = Program.Family,
-                // TimeRange = new TimeRange
-                // {
-                //     From = new DateTime(2018, 1, 1).ToUnixU13(),
-                //     To = new DateTime(2019, 1, 2).ToUnixU13()
-                // },
-                NumberOfRows = 100000,
-            };
+            var sc = new ScanCall(_table, "", "g") { NumberOfRows = (uint)_scanBatchSize };
             using var scanner = _client.Scan<Student>(sc);
-            var scanResults = new List<Student>();
-            var sth = Stopwatch.StartNew();
+            var count = 0;
             while (scanner.CanContinueNext)
             {
-                sth.Restart();
-                var stus = await scanner.Next();
-                var reqSpan = sth.Elapsed;
-                if (true != stus?.Any()) continue;
-                sth.Restart();
-                Debug.WriteLine($"scanner count:{stus.Count}, elapesd: {reqSpan}, convert elapesad: {sth.Elapsed}.");
-                scanResults.AddRange(stus);
+                var rows = await scanner.Next();
+                if (true != rows?.Any()) continue;
+                count += rows.Count;
             }
 
-            Log.Information($"scan 'student' count:{scanResults.Count}");
+            if (count == 0) throw new InvalidOperationException($"scan '{_table}' returned no rows");
+            Log.Information($"scan '{_table}' count:{count}");
         }
 
-        public async Task ExecScanAndDelete()
+        public async Task ExecScanAndDelete(int count = 3)
         {
-            using var scanner = _client.Scan(new ScanCall(Program.Table, "", "g") { NumberOfRows = 3 });
+            using var scanner = _client.Scan(new ScanCall(_table, "", "g") { NumberOfRows = (uint)count });
             var scanResults = await scanner.Next();
-            if (null == scanResults) return;
-            Log.Information($"scan result will delete, count:{scanResults.Count}");
+            if (true != scanResults?.Any()) throw new InvalidOperationException($"scan '{_table}' has no rows to delete");
+
+            var deleted = 0;
             foreach (var result in scanResults)
             {
                 var rowKey = result.Cell.Select(t => t.Row.ToStringUtf8()).FirstOrDefault();
                 if (rowKey == null) continue;
-                var delResult = await _client.Delete(new MutateCall(Program.Table, rowKey, null));
-                Log.Logger.Information($"delete row at key: {rowKey}, processed:{delResult.Processed}");
+                var delResult = await _client.Delete(new MutateCall(_table, rowKey, null));
+                if (!delResult.Processed) throw new InvalidOperationException($"delete row at key: {rowKey} failed");
+                deleted++;
+                Log.Information($"delete row at key: {rowKey}, processed:{delResult.Processed}");
             }
+
+            if (deleted == 0) throw new InvalidOperationException($"scan '{_table}' produced no valid row keys to delete");
         }
 
         public async Task ExecAppend()
         {
-            var rowKey = Program.GenerateRandomKey();
-            var rs = await _client.Put(new MutateCall(Program.Table, rowKey, Program.Values));
-            var v = new Dictionary<string, Dictionary<string, byte[]>>
+            var rowKey = _data.NewRowKey();
+            await _client.Put(new MutateCall(_table, rowKey, _data.Values));
+            await _client.Append(new MutateCall(_table, rowKey, ConstString.DefaultFamily, "key", " append"));
+            await _client.Append(new MutateCall(_table, rowKey, ConstString.DefaultFamily, "key", " append"));
+
+            var response = await _client.Get(new GetCall(_table, rowKey));
+            var value = response?.Result?.Cell?.Count == 1 ? response.Result.Cell[0].Value.ToStringUtf8() : null;
+            if (value != "value append append")
             {
-                {
-                    ConstString.DefaultFamily, new Dictionary<string, byte[]>
-                    {
-                        {"key", " append".ToUtf8Bytes()}
-                    }
-                }
-            };
-            rs = await _client.Append(new MutateCall(Program.Table, rowKey, v));
-            var upRs = await _client.Get(new GetCall(Program.Table, rowKey));
-            rs = await _client.Append(new MutateCall(Program.Table, rowKey, ConstString.DefaultFamily, "key", " append"));
-            upRs = await _client.Get(new GetCall(Program.Table, rowKey));
-            var newV = upRs.Result.Cell[0].Value.ToStringUtf8();
-            if ("value append append" == newV)
-            {
-                Log.Information($"append at key:{rowKey} ,success");
+                throw new InvalidOperationException($"append failed at key:{rowKey}, value: {value}");
             }
-            else
-            {
-                Log.Information($"append at key:{rowKey} ,failed");
-            }
+
+            Log.Information($"append at key:{rowKey},success");
         }
 
         public async Task ExecIncrement()
         {
-            var rowKey = Program.GenerateRandomKey();
-            var v = new Dictionary<string, Dictionary<string, byte[]>>
+            var rowKey = _data.NewRowKey();
+            var values = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.Dictionary<string, byte[]>>
             {
                 {
-                    ConstString.DefaultFamily, new Dictionary<string, byte[]>
+                    ConstString.DefaultFamily,
+                    new System.Collections.Generic.Dictionary<string, byte[]>
                     {
-                        {"key", null}
+                        { "key", EndianBitConverter.BigEndian.GetBytes(1L) }
                     }
                 }
             };
-            v[ConstString.DefaultFamily]["key"] = EndianBitConverter.BigEndian.GetBytes(1L);
-            var rs = await _client.Increment(new MutateCall(Program.Table, rowKey, v));
-            rs = await _client.Increment(new MutateCall(Program.Table, rowKey, ConstString.DefaultFamily, "key", 5L));
-            if (6 == rs)
+
+            var first = await _client.Increment(new MutateCall(_table, rowKey, values));
+            var second = await _client.Increment(new MutateCall(_table, rowKey, ConstString.DefaultFamily, "key", 5L));
+            if (first != 1 || second != 6)
             {
-                Log.Information($"increment at key:{rowKey} ,success");
+                throw new InvalidOperationException($"increment failed at key:{rowKey}, first:{first}, second:{second}");
             }
-            else
-            {
-                Log.Information($"increment at key:{rowKey} ,failed");
-            }
+
+            Log.Information($"increment at key:{rowKey},success");
         }
 
         public async Task ExecCheckAndPut()
         {
-            var rowKey = Program.GenerateRandomKey();
-            var put = new MutateCall(Program.Table, rowKey, Program.Values);
-            var result = await _client.CheckAndPut(put, ConstString.DefaultFamily, "key", null, new CancellationToken());
-            Log.Information($"check and put key:{rowKey},result:{result}");
-            result = await _client.CheckAndPut(put, ConstString.DefaultFamily, "key", null, new CancellationToken());
-            Log.Information($"check and put key:{rowKey} again,result:{result}");
+            var rowKey = _data.NewRowKey();
+            var put = new MutateCall(_table, rowKey, _data.Values);
+            var first = await _client.CheckAndPut(put, ConstString.DefaultFamily, "key", null);
+            var second = await _client.CheckAndPut(put, ConstString.DefaultFamily, "key", null);
+            if (!first || second)
+            {
+                throw new InvalidOperationException($"check and put failed at key:{rowKey}, first:{first}, second:{second}");
+            }
+
+            Log.Information($"check and put key:{rowKey},success");
         }
+
         public async Task ExecFilter()
         {
-            var ch = '6';
-            var sc = new ScanCall(Program.Table, "", "") { NumberOfRows = 10 };
-            var reg = new Filter.CompareFilter(CompareType.Equal, new Comparator.RegexStringComparator($"^..{ch}", 0, RegexCharset.Utf8, RegexEngine.Joni));
+            const char ch = '6';
+            var rowKey = $"zz{ch}";
+            await _client.Put(new MutateCall(_table, rowKey, ConstString.DefaultFamily, "key", "hit"));
+
+            var sc = new ScanCall(_table, "zz", "z{") { NumberOfRows = 10 };
+            var reg = new Filter.CompareFilter(CompareType.Equal, new Comparator.RegexStringComparator($"^..{ch}", 0, RegexCharset.Utf8, RegexEngine.Java));
             sc.Filters = new Filter.RowFilter(reg);
-            Log.Information($"use RegexStringComparator of RowFilter to scan, request count:{sc.NumberOfRows}");
             using var scanner = _client.Scan(sc);
-            var scanResults = await scanner.Next();
-            if (null == scanResults) return;
-            foreach (var result in scanResults)
+            var matched = 0;
+            while (scanner.CanContinueNext)
             {
-                var rowKey = result.Cell.Select(t => t.Row.ToStringUtf8()).FirstOrDefault();
-                if (rowKey == null) continue;
-                Log.Logger.Information($"RegexStringComparator of RowFilter, key: {rowKey}, hit char[{ch}] at index(2): {rowKey[2] == ch}");
+                var filtered = await scanner.Next();
+                if (true != filtered?.Any()) continue;
+
+                foreach (var result in filtered)
+                {
+                    var key = result.Cell.Select(t => t.Row.ToStringUtf8()).FirstOrDefault();
+                    if (string.IsNullOrEmpty(key) || key.Length < 3 || key[2] != ch)
+                    {
+                        throw new InvalidOperationException($"RegexStringComparator RowFilter returned unexpected key: {key}");
+                    }
+                    matched++;
+                }
             }
+
+            if (matched == 0) throw new InvalidOperationException("RegexStringComparator RowFilter returned no rows");
+            Log.Information($"RegexStringComparator of RowFilter matched {matched} rows");
         }
     }
 }

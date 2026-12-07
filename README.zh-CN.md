@@ -259,7 +259,21 @@ var values = HBaseConvert.Instance.ConvertToDictionary(student, cache);
 var students = HBaseConvert.Instance.ConvertToCustom<Student>(results, cache);
 ```
 
-可运行的完整示例见 [Samples/HBaseNet.Console/Program.cs](Samples/HBaseNet.Console/Program.cs)。
+## 手动示例与压力测试
+
+`Samples/HBaseNet.Console` 是可重复运行的手动 E2E/压测入口。断言失败时会返回非 0 退出码。
+
+```bash
+# 对示例容器执行确定性冒烟测试，不执行批量写入
+dotnet run --project Samples/HBaseNet.Console/HBaseNet.Console.csproj -- \
+  --zk hbase-docker --table hbasenet_sample --skip-load --drop
+
+# 执行完整压测，并删除测试表
+dotnet run --project Samples/HBaseNet.Console/HBaseNet.Console.csproj -- \
+  --zk hbase-docker --table hbasenet_sample --put 10000 --single-put 100 --drop
+```
+
+运行 `--help` 可查看全部选项。确定性 HBase 操作也已沉淀到 `test/HBaseNet.Test/Integration/` 的 `Integration` 测试中。
 
 ## 配置与日志
 

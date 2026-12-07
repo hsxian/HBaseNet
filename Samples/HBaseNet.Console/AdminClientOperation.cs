@@ -3,23 +3,34 @@ using System.Threading.Tasks;
 using HBaseNet.Const;
 using HBaseNet.HRpc;
 using HBaseNet.HRpc.Descriptors;
+using Pb;
 using Serilog;
 
 namespace HBaseNet.Console
 {
     public class AdminClientOperation
     {
-        public IAdminClient _admin { get; }
+        private readonly IAdminClient _admin;
+        private readonly string _table;
 
-        public AdminClientOperation(IAdminClient admin)
+        public AdminClientOperation(IAdminClient admin, string table)
         {
             _admin = admin;
+            _table = table;
         }
 
         public async Task ExecAll()
         {
-            var table = DateTime.Now.ToString("yyyyMMddHHmmss");
-            var cols = new[]
+            var status = await _admin.GetClusterStatus();
+            foreach (var liveServer in status.ClusterStatus.LiveServers)
+            {
+                foreach (var regionLoad in liveServer.ServerLoad.RegionLoads)
+                {
+                    Log.Information($"RegionSpecifier:{regionLoad.RegionSpecifier.Value.ToStringUtf8()}");
+                }
+            }
+
+            var create = new CreateTableCall(_table, new[]
             {
                 new ColumnFamily(ConstByte.DefaultFamily)
                 {
@@ -32,31 +43,22 @@ namespace HBaseNet.Console
                     KeepDeletedCells = KeepDeletedCells.TTL,
                     DataBlockEncoding = DataBlockEncoding.PREFIX
                 }
-            };
-            var create = new CreateTableCall(table, cols)
+            })
             {
                 SplitKeys = new[] { "0", "5" }
             };
-            var disable = new DisableTableCall(table);
-            var delete = new DeleteTableCall(table);
 
-            var status = await _admin.GetClusterStatus();
+            var created = await _admin.CreateTable(create);
+            if (!created) throw new InvalidOperationException($"create admin table {_table} failed");
+            Log.Information($"Create table: {_table},result:{created}");
 
-            foreach (var liveServer in status.ClusterStatus.LiveServers)
-            {
-                foreach (var regionLoad in liveServer.ServerLoad.RegionLoads)
-                {
-                    Log.Logger.Information($"RegionSpecifier:{regionLoad.RegionSpecifier.Value.ToStringUtf8()}");
-                }
-            }
+            var disabled = await _admin.DisableTable(new DisableTableCall(_table));
+            if (!disabled) throw new InvalidOperationException($"disable admin table {_table} failed");
+            Log.Information($"Disable table: {_table},result:{disabled}");
 
-
-            var ct = await _admin.CreateTable(create);
-            Log.Logger.Information($"Create table: {table},result:{ct}");
-            var dt = await _admin.DisableTable(disable);
-            Log.Logger.Information($"Disable table: {table},result:{dt}");
-            var del = await _admin.DeleteTable(delete);
-            Log.Logger.Information($"Delete table: {table},result:{del}");
+            var deleted = await _admin.DeleteTable(new DeleteTableCall(_table));
+            if (!deleted) throw new InvalidOperationException($"delete admin table {_table} failed");
+            Log.Information($"Delete table: {_table},result:{deleted}");
         }
     }
 }

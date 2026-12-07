@@ -259,7 +259,21 @@ var values = HBaseConvert.Instance.ConvertToDictionary(student, cache);
 var students = HBaseConvert.Instance.ConvertToCustom<Student>(results, cache);
 ```
 
-See [Samples/HBaseNet.Console/Program.cs](Samples/HBaseNet.Console/Program.cs) for a runnable example.
+## Manual sample and load test
+
+`Samples/HBaseNet.Console` is a repeatable manual E2E/load harness. It returns a non-zero exit code when its assertions fail.
+
+```bash
+# deterministic smoke run against the sample container
+dotnet run --project Samples/HBaseNet.Console/HBaseNet.Console.csproj -- \
+  --zk hbase-docker --table hbasenet_sample --skip-load --drop
+
+# full load run, then drop the table
+dotnet run --project Samples/HBaseNet.Console/HBaseNet.Console.csproj -- \
+  --zk hbase-docker --table hbasenet_sample --put 10000 --single-put 100 --drop
+```
+
+Run with `--help` to see all options. Deterministic HBase operations are also covered by the `Integration` tests in `test/HBaseNet.Test/Integration/`.
 
 ## Configuration and logging
 
